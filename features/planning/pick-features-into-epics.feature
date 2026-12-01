@@ -66,3 +66,9 @@ Feature: Picking features into epics
     Given the epic "Checkout" holds "Paying with a saved card"
     When I open the cockpit again later
     Then I still see "Paying with a saved card" in "Checkout"
+
+  @backlog
+  Scenario: Two people starting an epic of the same title at once end with one
+    Given the epic "Checkout"
+    When two people start the epic "Refunds" at the same moment
+    Then I see "Checkout", then one "Refunds"
