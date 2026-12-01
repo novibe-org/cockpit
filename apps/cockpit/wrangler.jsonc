@@ -15,6 +15,7 @@
     {
       "binding": "PLAN",
       "database_name": "novibe-cockpit-plan",
+      "database_id": "515171a9-82f2-43ae-a77f-87cabd681cb7",
       "migrations_dir": "migrations"
     }
   ],
