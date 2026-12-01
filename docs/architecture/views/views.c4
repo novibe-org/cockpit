@@ -29,7 +29,7 @@ views {
     novibe.cockpit.worker -> github 'that branch\'s latest finished test run, with its results'
     novibe.cockpit.worker -> novibe.cockpit.plan 'this repository\'s epics'
     novibe.cockpit.worker -> novibe.cockpit.app 'the branches · each feature parsed, with its results · the epics, a feature not on the branch marked'
-    novibe.cockpit.app -> driver 'the branches to choose from, the epics with their features, then the rest · or: none yet'
+    novibe.cockpit.app -> driver 'the branches to choose from, the epics with their features, then the rest · or: none yet · or: a way to install the NoVibe app'
     driver -> novibe.cockpit.app 'reads one'
     novibe.cockpit.app -> driver 'the feature as written'
     autoLayout TopBottom
@@ -44,8 +44,7 @@ views {
     github -> novibe.cockpit.worker 'returns the person with a code and the state value'
     novibe.cockpit.worker -> github 'exchanges the code for a user access token'
     novibe.cockpit.worker -> novibe.cockpit.sessions 'keeps the token under a new session id'
-    novibe.cockpit.worker -> github 'the person\'s installations of the NoVibe app'
-    novibe.cockpit.worker -> driver 'the session id in a cookie, and the cockpit · or: on to installing the NoVibe app'
+    novibe.cockpit.worker -> driver 'the session id in a cookie, and back to the cockpit'
     autoLayout TopBottom
   }
 
