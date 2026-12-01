@@ -54,3 +54,9 @@ Feature: Ordering and tidying epics
     Given the epic "Checkout"
     When I remove "Checkout" but do not confirm
     Then I still see the epic "Checkout"
+
+  @backlog
+  Scenario: Someone who can only read a repository cannot change its plan
+    Given I can read "acme/shop" but not write to it, and it has the epic "Checkout"
+    When I try to rename "Checkout" to "Saved cards"
+    Then I still see the epic "Checkout"
