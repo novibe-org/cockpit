@@ -19,7 +19,7 @@
       "migrations_dir": "migrations"
     }
   ],
-  "kv_namespaces": [{ "binding": "SESSIONS" }],
+  "kv_namespaces": [{ "binding": "SESSIONS", "id": "11793e61fdaa41a2a555ce39d74f9977" }],
   "vars": {
     "GITHUB_URL": "https://github.com",
     "GITHUB_API_URL": "https://api.github.com",
