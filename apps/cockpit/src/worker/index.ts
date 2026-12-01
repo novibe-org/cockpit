@@ -1,5 +1,5 @@
 import type { Branches, Feature, Run } from "../feature";
-import { ChangeSchema, type Planned } from "../plan";
+import { ChangeSchema, type Planned, type ToInstall } from "../plan";
 import type { Env } from "./env";
 import {
   branchesOf,
@@ -30,7 +30,8 @@ async function readerFor(request: Request, env: Env): Promise<Reading> {
   }
   if (!repository) {
     const install = new URL(`/apps/${env.GITHUB_APP_SLUG}/installations/new`, env.GITHUB_URL);
-    return { answer: Response.json({ install: install.toString() }, { status: 404 }) };
+    const answer = { install: install.toString() } satisfies ToInstall;
+    return { answer: Response.json(answer, { status: 404 }) };
   }
   const api = env.GITHUB_API_URL;
   return { reader: { api, token, repository, workflow: env.WORKFLOW } };

@@ -1,7 +1,14 @@
 import { Title } from "@mantine/core";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import type { Feature, Readable } from "../feature";
-import type { Change, Plan, Planned, Refused } from "../plan";
+import {
+  type Change,
+  type Plan,
+  type Planned,
+  type Refused,
+  type ToInstall,
+  ToInstallSchema,
+} from "../plan";
 import classes from "./app.module.css";
 import { BranchMenu } from "./branches";
 import { useDragging } from "./dragging";
@@ -29,7 +36,7 @@ function useAddress(): Address {
   return address;
 }
 
-type Unread = "failed" | "signed out" | { install: string };
+type Unread = "failed" | "signed out" | ToInstall;
 
 function usePlanned(branch: string | undefined) {
   const [answer, setAnswer] = useState<Planned | Unread>();
@@ -44,9 +51,10 @@ function usePlanned(branch: string | undefined) {
           if (shown) setAnswer("signed out");
           return;
         }
-        const answered = (await response.json()) as Planned | { install?: string };
-        if ("install" in answered && answered.install) {
-          if (shown) setAnswer({ install: answered.install });
+        const answered: unknown = await response.json();
+        const toInstall = ToInstallSchema.safeParse(answered);
+        if (toInstall.success) {
+          if (shown) setAnswer(toInstall.data);
           return;
         }
         if (!response.ok) throw new Error(`features answered ${response.status}`);
