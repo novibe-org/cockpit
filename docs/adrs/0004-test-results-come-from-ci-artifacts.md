@@ -1,6 +1,6 @@
 # ADR-0004: What the tests proved comes from the branch's CI run, as a results artifact
 
-**Status:** accepted · 2026-09-14
+**Status:** accepted · 2026-09-14 · amended by ADR-0005
 
 ## Context
 

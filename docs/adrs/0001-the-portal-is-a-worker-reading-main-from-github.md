@@ -1,6 +1,6 @@
 # ADR-0001: The portal is a Worker reading a branch from GitHub, in a pnpm workspace
 
-**Status:** accepted · 2026-09-14
+**Status:** accepted · 2026-09-14 · amended by ADR-0005
 
 ## Context
 

@@ -21,7 +21,9 @@ views {
   dynamic view readFeatures {
     title 'Runtime: the driver reads the features on a branch'
     driver -> novibe.cockpit.app 'opens the cockpit, on the repository\'s default branch or the branch in its address'
-    novibe.cockpit.app -> novibe.cockpit.worker 'the branches, and every feature of that branch with its results and the plan'
+    novibe.cockpit.app -> novibe.cockpit.worker 'the branches, and every feature of that branch with its results and the plan, with the session id'
+    novibe.cockpit.worker -> novibe.cockpit.sessions 'the person\'s user access token'
+    novibe.cockpit.worker -> github 'the person\'s installations of the NoVibe app, and the repository they grant'
     novibe.cockpit.worker -> github 'the default branch and the other branches'
     novibe.cockpit.worker -> github 'the feature files on that branch'
     novibe.cockpit.worker -> github 'that branch\'s latest finished test run, with its results'
@@ -33,6 +35,20 @@ views {
     autoLayout TopBottom
   }
 
+  dynamic view signIn {
+    title 'Runtime: a person signs in with GitHub'
+    driver -> novibe.cockpit.app 'opens the cockpit, without a session'
+    novibe.cockpit.app -> driver 'a way to sign in with GitHub'
+    driver -> novibe.cockpit.worker 'signs in'
+    novibe.cockpit.worker -> github 'sends the person to authorize the NoVibe app, with a state value'
+    github -> novibe.cockpit.worker 'returns the person with a code and the state value'
+    novibe.cockpit.worker -> github 'exchanges the code for a user access token'
+    novibe.cockpit.worker -> novibe.cockpit.sessions 'keeps the token under a new session id'
+    novibe.cockpit.worker -> github 'the person\'s installations of the NoVibe app'
+    novibe.cockpit.worker -> driver 'the session id in a cookie, and the cockpit · or: on to installing the NoVibe app'
+    autoLayout TopBottom
+  }
+
   dynamic view changePlan {
     title 'Runtime: the driver changes the plan'
     driver -> novibe.cockpit.app 'changes the plan'
@@ -41,6 +57,12 @@ views {
     novibe.cockpit.worker -> novibe.cockpit.app 'the plan as changed · or: refused, and why'
     novibe.cockpit.app -> driver 'the plan as changed'
     autoLayout TopBottom
+  }
+
+  deployment view production {
+    title 'Deployment: at cockpit.novibe.org'
+    include cloudflare.**, anywhere.**, githubCom.**
+    autoLayout LeftRight
   }
 
   deployment view local {
