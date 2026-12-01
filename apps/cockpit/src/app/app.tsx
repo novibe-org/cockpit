@@ -29,8 +29,10 @@ function useAddress(): Address {
   return address;
 }
 
+type Unread = "failed" | "signed out" | { install: string };
+
 function usePlanned(branch: string | undefined) {
-  const [answer, setAnswer] = useState<Planned | "failed">();
+  const [answer, setAnswer] = useState<Planned | Unread>();
   const [refused, setRefused] = useState<string>();
   useEffect(() => {
     let shown = true;
@@ -38,9 +40,17 @@ function usePlanned(branch: string | undefined) {
     setRefused(undefined);
     fetch(branch ? `/api/features?${new URLSearchParams({ branch })}` : "/api/features")
       .then(async (response) => {
+        if (response.status === 401) {
+          if (shown) setAnswer("signed out");
+          return;
+        }
+        const answered = (await response.json()) as Planned | { install?: string };
+        if ("install" in answered && answered.install) {
+          if (shown) setAnswer({ install: answered.install });
+          return;
+        }
         if (!response.ok) throw new Error(`features answered ${response.status}`);
-        const planned = (await response.json()) as Planned;
-        if (shown) setAnswer(planned);
+        if (shown) setAnswer(answered as Planned);
       })
       .catch(() => {
         if (shown) setAnswer("failed");
@@ -66,7 +76,9 @@ function usePlanned(branch: string | undefined) {
       }
       setRefused(undefined);
       setAnswer((current) =>
-        current && current !== "failed" ? { ...current, epics: answered.epics } : current,
+        current && typeof current === "object" && "features" in current
+          ? { ...current, epics: answered.epics }
+          : current,
       );
       return true;
     } catch {
@@ -115,7 +127,7 @@ export function App() {
   const { branch, feature: reading } = useAddress();
   const { answer, refused, change } = usePlanned(branch);
   const pane = useRef<HTMLElement>(null);
-  const read = answer === "failed" ? undefined : answer;
+  const read = answer && typeof answer === "object" && "features" in answer ? answer : undefined;
   const listed = read?.features ?? [];
   const epics = read?.epics ?? [];
   const { over, dragging } = useDragging(epics, change);
@@ -141,6 +153,7 @@ export function App() {
         <Title order={1} className={classes.brand}>
           <Link to={{}}>cockpit</Link>
         </Title>
+        {read && <span className={classes.repository}>{read.repository}</span>}
         {read && <BranchMenu branches={read.branches} shown={read.branch} />}
         {listed.length > 0 && <span className={classes.totals}>{totalsOf(listed)}</span>}
         <Passed
@@ -150,6 +163,21 @@ export function App() {
         {read && <span className={classes.totals}>{testsOf(read)}</span>}
       </header>
       <main className={classes.layout} {...dragging}>
+        {answer === "signed out" && (
+          <div className={classes.column}>
+            <Notice>
+              <a href="/auth/sign-in">Sign in with GitHub</a> to see the features you may read.
+            </Notice>
+          </div>
+        )}
+        {answer && typeof answer === "object" && "install" in answer && (
+          <div className={classes.column}>
+            <Notice>
+              <a href={answer.install}>Install the NoVibe app</a> and choose the repositories it may
+              read.
+            </Notice>
+          </div>
+        )}
         {answer === "failed" && (
           <div className={classes.column}>
             <Notice>The cockpit could not read {branch ?? "the default branch"}.</Notice>

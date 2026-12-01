@@ -6,6 +6,15 @@ another is chosen, from GitHub's API on every open and parses each file; the app
 shows any one as written, with a link to its file on that branch on GitHub. Only what is pushed
 shows.
 
+Only people signed in with GitHub see anything. Signing in runs the NoVibe app's OAuth web flow:
+the Worker sends the person to GitHub with a random state, kept in a cookie, checks it on the way
+back, exchanges the code for the person's user access token and keeps that token in the `SESSIONS`
+KV namespace under a random session id, which the browser holds in an `HttpOnly` cookie. The token
+never reaches the browser, and a session ends when the token expires, eight hours at most. Every
+read of GitHub uses the token of the person asking, so GitHub decides what they may see; the
+repository shown is the first one an installation of the NoVibe app grants them. Without one they
+are asked to install the app and choose its repositories.
+
 The branch chooser next to the cockpit's name lists the default branch first, set apart, then every
 other branch, the most recently changed first by the date of its head commit. The branch shown is
 kept in the page's address, so loading the page again keeps it, and every link in the cockpit
@@ -37,10 +46,9 @@ the next migration into `migrations/` with `pnpm --filter @novibe/cockpit db:gen
 
 ## Run it locally
 
-Put a read-only fine-grained token for the repository in `apps/cockpit/.dev.vars`, as in
-`.dev.vars.example`, with the permissions Contents: read and Actions: read. GitHub hands out a
-workflow artifact only to a signed-in caller, so even a public repository needs the token.
-`REPOSITORY` in `wrangler.jsonc` names the repository, and `WORKFLOW` the workflow file whose runs
+Put the NoVibe app's client secret in `apps/cockpit/.dev.vars`, as in `.dev.vars.example`; the app
+lists `http://localhost:8790/auth/callback` among its callback URLs. `GITHUB_APP_CLIENT_ID` and
+`GITHUB_APP_SLUG` in `wrangler.jsonc` name the app, and `WORKFLOW` the workflow file whose runs
 carry the results. Then, from the root:
 
 ```
@@ -48,15 +56,16 @@ pnpm install
 pnpm dev:cockpit
 ```
 
-and open `http://localhost:8790`. `pnpm dev:cockpit` applies any new migrations to the local plan
+and open `http://localhost:8790` and sign in. `pnpm dev:cockpit` applies any new migrations to the local plan
 first; the plan stays in `apps/cockpit/.wrangler/state` between runs.
 
 ## Tests
 
-`pnpm test` builds the app and runs `features/specification/`, `features/planning/` and
-`features/status/` through cucumber-js, writing the results to `test/results/messages.ndjson`.
+`pnpm test` builds the app and runs `features/access/`, `features/specification/`,
+`features/planning/` and `features/status/` through cucumber-js, writing the results to `test/results/messages.ndjson`.
 Each run boots the Worker in wrangler's test harness, with a D1 database of its own, against a
-stand-in for GitHub's API that serves several branches, each with its own feature files and latest
+stand-in for GitHub that signs the driver in through the OAuth web flow, answers for the NoVibe
+app's installations, and serves several branches, each with its own feature files and latest
 test run with its results artifact, and drives a real browser with Playwright's Chromium
 (`pnpm --filter @novibe/cockpit exec playwright install chromium` from the root, once per machine).
 The test run keeps its plan and its cache in memory, apart from what `pnpm dev:cockpit` keeps.

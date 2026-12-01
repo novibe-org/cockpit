@@ -3,10 +3,11 @@
   "name": "novibe-cockpit",
   "main": "src/worker/index.ts",
   "compatibility_date": "2026-07-01",
+  "routes": [{ "pattern": "cockpit.novibe.org", "custom_domain": true }],
   "assets": {
     "directory": "./dist",
     "not_found_handling": "single-page-application",
-    "run_worker_first": ["/api/*"]
+    "run_worker_first": ["/api/*", "/auth/*"]
   },
   "d1_databases": [
     {
@@ -15,9 +16,12 @@
       "migrations_dir": "migrations"
     }
   ],
+  "kv_namespaces": [{ "binding": "SESSIONS" }],
   "vars": {
+    "GITHUB_URL": "https://github.com",
     "GITHUB_API_URL": "https://api.github.com",
-    "REPOSITORY": "novibe-org/cockpit",
+    "GITHUB_APP_SLUG": "novibe",
+    "GITHUB_APP_CLIENT_ID": "",
     "WORKFLOW": "ci.yml"
   }
 }
