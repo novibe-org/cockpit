@@ -1,6 +1,7 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "novibe-cockpit",
+  "account_id": "67baeb5d0674d9bbeca65f28b7e40d49",
   "main": "src/worker/index.ts",
   "compatibility_date": "2026-07-01",
   "workers_dev": false,
