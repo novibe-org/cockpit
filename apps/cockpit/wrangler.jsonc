@@ -23,8 +23,8 @@
   "vars": {
     "GITHUB_URL": "https://github.com",
     "GITHUB_API_URL": "https://api.github.com",
-    "GITHUB_APP_SLUG": "novibe",
-    "GITHUB_APP_CLIENT_ID": "",
+    "GITHUB_APP_SLUG": "novibe-org",
+    "GITHUB_APP_CLIENT_ID": "Iv23lidDnwN2vxxg02dP",
     "WORKFLOW": "ci.yml"
   }
 }
