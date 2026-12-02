@@ -3,7 +3,21 @@ deployment {
     node dev 'wrangler dev' {
       worker = instanceOf novibe.cockpit.worker
       plan = instanceOf novibe.cockpit.plan
+      sessions = instanceOf novibe.cockpit.sessions
     }
+    node browser 'Browser' {
+      app = instanceOf novibe.cockpit.app
+    }
+  }
+  zone cloudflare 'Cloudflare' {
+    node workers 'Workers at cockpit.novibe.org' {
+      description 'Deployed by GitHub Actions once CI passes on main, D1 migrations applied first.'
+      worker = instanceOf novibe.cockpit.worker
+      plan = instanceOf novibe.cockpit.plan
+      sessions = instanceOf novibe.cockpit.sessions
+    }
+  }
+  zone anywhere 'A person\'s machine' {
     node browser 'Browser' {
       app = instanceOf novibe.cockpit.app
     }

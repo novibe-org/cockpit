@@ -17,8 +17,8 @@ model {
   }
 
   github = external 'GitHub' {
-    technology 'GitHub REST and GraphQL APIs'
-    description 'Where the project\'s repository, its branches and its CI runs live.'
+    technology 'GitHub REST and GraphQL APIs · GitHub Apps'
+    description 'Where the project\'s repository, its branches and its CI runs live, and where people sign in and install the NoVibe app.'
   }
 
   novibe = system 'NoVibe' {
@@ -28,4 +28,6 @@ model {
       description 'Where the driver reads the specification and plans it into epics.'
     }
   }
+
+  driver -> github 'installs the NoVibe app on the repositories it may read'
 }

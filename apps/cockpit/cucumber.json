@@ -1,6 +1,7 @@
 {
   "default": {
     "paths": [
+      "../../features/access/*.feature",
       "../../features/specification/*.feature",
       "../../features/planning/*.feature",
       "../../features/status/*.feature"

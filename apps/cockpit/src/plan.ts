@@ -15,6 +15,8 @@ export const PlannedSchema = z.object({
   gone: z.array(z.string()),
 });
 
+export const ToInstallSchema = z.object({ install: z.url() });
+
 const title = z.string().trim().min(1, "an epic needs a title");
 
 export const ChangeSchema = z.discriminatedUnion("change", [
@@ -60,3 +62,4 @@ export type Plan = z.infer<typeof PlanSchema>;
 export type Planned = z.infer<typeof PlannedSchema>;
 export type Change = z.infer<typeof ChangeSchema>;
 export type Refused = z.infer<typeof RefusedSchema>;
+export type ToInstall = z.infer<typeof ToInstallSchema>;

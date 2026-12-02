@@ -26,7 +26,12 @@ const GENERATED = join(COCKPIT_DIR, "test", "fixture", "generated");
 export const REPOSITORY = "acme/shop";
 const REPOSITORY_ID = 1;
 const ROUTES = `/repos/${REPOSITORY}/`;
-const TOKEN = "read-only-test-token";
+const TOKEN = "user-access-token-of-the-driver";
+const APP_SLUG = "novibe";
+const CLIENT_ID = "Iv23novibetest";
+const CLIENT_SECRET = "client-secret-of-the-novibe-app";
+const CODE = "code-for-the-driver";
+const INSTALLATION_ID = 7;
 const WORKFLOW = "ci.yml";
 const RESULTS_ARTIFACT = "test-results";
 const MAIN = "main";
@@ -51,6 +56,7 @@ const branches = new Map<string, Branch>();
 const latestRuns = new Map<string, TestRun>();
 let runs = 0;
 let defaultBranch = MAIN;
+let installedOn: string[] = [];
 let github: Server;
 let storage: Server;
 let storagePort: number;
@@ -160,14 +166,63 @@ function answerAsGraphQL(request: IncomingMessage, response: ServerResponse) {
   });
 }
 
+function answerAsAuthorizing(url: URL, response: ServerResponse) {
+  const callback = new URL(url.searchParams.get("redirect_uri") ?? "", "http://nowhere.test");
+  const state = url.searchParams.get("state");
+  if (
+    url.searchParams.get("client_id") !== CLIENT_ID ||
+    callback.origin !== cockpitUrl.origin ||
+    !state
+  ) {
+    response.writeHead(400).end();
+    return;
+  }
+  callback.search = new URLSearchParams({ code: CODE, state }).toString();
+  response.writeHead(302, { location: callback.toString() }).end();
+}
+
+function answerAsIssuingTokens(request: IncomingMessage, response: ServerResponse) {
+  let asked = "";
+  request.setEncoding("utf8");
+  request.on("data", (chunk: string) => {
+    asked += chunk;
+  });
+  request.on("end", () => {
+    const { client_id, client_secret, code } = JSON.parse(asked) as Record<string, unknown>;
+    if (client_id !== CLIENT_ID || client_secret !== CLIENT_SECRET || code !== CODE) {
+      answerJson(response, { error: "bad_verification_code" });
+      return;
+    }
+    answerJson(response, { access_token: TOKEN, token_type: "bearer", expires_in: 28800 });
+  });
+}
+
 function answerAsGitHub(request: IncomingMessage, response: ServerResponse) {
   const url = new URL(request.url ?? "/", "http://github.test");
+  if (request.method === "GET" && url.pathname === "/login/oauth/authorize") {
+    answerAsAuthorizing(url, response);
+    return;
+  }
+  if (request.method === "POST" && url.pathname === "/login/oauth/access_token") {
+    answerAsIssuingTokens(request, response);
+    return;
+  }
   if (request.headers.authorization !== `Bearer ${TOKEN}`) {
     response.writeHead(401).end();
     return;
   }
   if (request.method === "POST" && url.pathname === "/graphql") {
     answerAsGraphQL(request, response);
+    return;
+  }
+  if (url.pathname === "/user/installations") {
+    const installations = installedOn.length ? [{ id: INSTALLATION_ID, app_slug: APP_SLUG }] : [];
+    answerJson(response, { total_count: installations.length, installations });
+    return;
+  }
+  if (url.pathname === `/user/installations/${INSTALLATION_ID}/repositories`) {
+    const repositories = installedOn.map((full_name) => ({ full_name }));
+    answerJson(response, { total_count: repositories.length, repositories });
     return;
   }
   const route = url.pathname.startsWith(ROUTES) ? url.pathname.slice(ROUTES.length) : "";
@@ -240,7 +295,7 @@ BeforeAll(async () => {
       assets: {
         directory: join(COCKPIT_DIR, "dist"),
         not_found_handling: "single-page-application",
-        run_worker_first: ["/api/*"],
+        run_worker_first: ["/api/*", "/auth/*"],
       },
       d1_databases: [
         {
@@ -249,11 +304,14 @@ BeforeAll(async () => {
           migrations_dir: join(COCKPIT_DIR, "migrations"),
         },
       ],
+      kv_namespaces: [{ binding: "SESSIONS", id: "novibe-cockpit-sessions" }],
       vars: {
+        GITHUB_URL: `http://127.0.0.1:${port}`,
         GITHUB_API_URL: `http://127.0.0.1:${port}`,
-        REPOSITORY,
+        GITHUB_APP_SLUG: APP_SLUG,
+        GITHUB_APP_CLIENT_ID: CLIENT_ID,
+        GITHUB_APP_CLIENT_SECRET: CLIENT_SECRET,
         WORKFLOW,
-        GITHUB_TOKEN: TOKEN,
       },
     }),
   );
@@ -281,8 +339,18 @@ export class CockpitWorld extends World {
   featurePath = "";
   scenario = "";
   shown: string | undefined;
+  private signedIn = false;
   private context: BrowserContext | undefined;
   private current: Page | undefined;
+
+  installed(repositories: string[]) {
+    installedOn = repositories;
+  }
+
+  installUrl(): string {
+    const { port } = github.address() as AddressInfo;
+    return `http://127.0.0.1:${port}/apps/${APP_SLUG}/installations/new`;
+  }
 
   holds(path: string, text: string) {
     this.branchHolds(defaultBranch, path, text);
@@ -341,12 +409,12 @@ export class CockpitWorld extends World {
   }
 
   async change(change: Change): Promise<Plan> {
-    const response = await fetch(new URL("/api/plan", cockpitUrl), {
-      method: "POST",
+    await this.signIn();
+    const response = await this.page().request.post(new URL("/api/plan", cockpitUrl).toString(), {
       headers: { "content-type": "application/json" },
-      body: JSON.stringify(change),
+      data: JSON.stringify(change),
     });
-    if (!response.ok) throw new Error(`the plan answered ${response.status}`);
+    if (!response.ok()) throw new Error(`the plan answered ${response.status()}`);
     this.plan = (await response.json()) as Plan;
     return this.plan;
   }
@@ -356,12 +424,26 @@ export class CockpitWorld extends World {
     return this.current;
   }
 
-  async open() {
+  async signIn() {
+    if (this.signedIn) return;
+    await this.openSignedOut();
+    await this.page().getByRole("link", { name: "Sign in with GitHub" }).click();
+    await this.page().waitForURL(new URL("/", cockpitUrl).toString());
+    this.signedIn = true;
+  }
+
+  async openSignedOut() {
     this.context ??= await browser.newContext();
     this.current ??= await this.context.newPage();
+    await this.current.goto(new URL("/", cockpitUrl).toString());
+  }
+
+  async open() {
+    await this.signIn();
+    const page = this.page();
     const address = new URL("/", cockpitUrl);
     if (this.shown) address.searchParams.set("branch", this.shown);
-    await this.current.goto(address.toString());
+    await page.goto(address.toString());
   }
 
   async close() {
@@ -372,6 +454,7 @@ export class CockpitWorld extends World {
     await this.close();
     this.context = undefined;
     this.current = undefined;
+    this.signedIn = false;
     await cockpit.update((options) => options);
     ({ url: cockpitUrl } = await cockpit.listen());
   }
@@ -382,6 +465,7 @@ setWorldConstructor(CockpitWorld);
 Before(async () => {
   branches.clear();
   defaultBranch = MAIN;
+  installedOn = [REPOSITORY];
   branchNamed(defaultBranch).changed = new Date(0);
   latestRuns.clear();
   const { PLAN } = await cockpit.getWorker<{ PLAN: D1Database }>().getEnv();

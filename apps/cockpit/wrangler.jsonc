@@ -1,23 +1,30 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "novibe-cockpit",
+  "account_id": "67baeb5d0674d9bbeca65f28b7e40d49",
   "main": "src/worker/index.ts",
   "compatibility_date": "2026-07-01",
+  "workers_dev": false,
+  "routes": [{ "pattern": "cockpit.novibe.org", "custom_domain": true }],
   "assets": {
     "directory": "./dist",
     "not_found_handling": "single-page-application",
-    "run_worker_first": ["/api/*"]
+    "run_worker_first": ["/api/*", "/auth/*"]
   },
   "d1_databases": [
     {
       "binding": "PLAN",
       "database_name": "novibe-cockpit-plan",
+      "database_id": "515171a9-82f2-43ae-a77f-87cabd681cb7",
       "migrations_dir": "migrations"
     }
   ],
+  "kv_namespaces": [{ "binding": "SESSIONS", "id": "11793e61fdaa41a2a555ce39d74f9977" }],
   "vars": {
+    "GITHUB_URL": "https://github.com",
     "GITHUB_API_URL": "https://api.github.com",
-    "REPOSITORY": "novibe-org/cockpit",
+    "GITHUB_APP_SLUG": "novibe-org",
+    "GITHUB_APP_CLIENT_ID": "Iv23lidDnwN2vxxg02dP",
     "WORKFLOW": "ci.yml"
   }
 }

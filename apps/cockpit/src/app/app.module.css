@@ -34,6 +34,11 @@
   overflow-y: auto;
 }
 
+.repository {
+  font-size: 13px;
+  font-weight: 600;
+}
+
 .totals {
   color: var(--pt-dim);
   font-size: 12px;

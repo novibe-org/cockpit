@@ -1,7 +1,10 @@
 export interface Env {
+  GITHUB_URL: string;
   GITHUB_API_URL: string;
-  REPOSITORY: string;
+  GITHUB_APP_SLUG: string;
+  GITHUB_APP_CLIENT_ID: string;
+  GITHUB_APP_CLIENT_SECRET: string;
   WORKFLOW: string;
-  GITHUB_TOKEN?: string;
   PLAN: D1Database;
+  SESSIONS: KVNamespace;
 }

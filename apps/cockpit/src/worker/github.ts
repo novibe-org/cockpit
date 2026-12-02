@@ -1,6 +1,5 @@
 import { z } from "zod";
 import type { Branches } from "../feature";
-import type { Env } from "./env";
 import { FEATURE_PATH } from "./parse";
 import { type Results, resultsInArtifact } from "./results";
 
@@ -57,53 +56,85 @@ const ArtifactsSchema = z.object({
 
 type TestRun = { commit: string; finished: string; results: Results };
 
-const urlOf = (env: Env, route: string) =>
-  new URL(`/repos/${env.REPOSITORY}/${route}`, env.GITHUB_API_URL);
+export type Reader = { api: string; token: string; repository: string; workflow: string };
 
-const headersFor = (env: Env, accept: string) => ({
+const InstallationsSchema = z.object({ installations: z.array(z.object({ id: z.number() })) });
+
+const RepositoriesSchema = z.object({ repositories: z.array(z.object({ full_name: z.string() })) });
+
+const urlOf = (reader: Reader, route: string) =>
+  new URL(`/repos/${reader.repository}/${route}`, reader.api);
+
+const headersFor = (token: string, accept: string) => ({
   accept,
+  authorization: `Bearer ${token}`,
   "user-agent": "novibe-cockpit",
   "x-github-api-version": "2022-11-28",
-  ...(env.GITHUB_TOKEN ? { authorization: `Bearer ${env.GITHUB_TOKEN}` } : {}),
 });
 
+export class SignedOut extends Error {}
+
+async function asUser(api: string, token: string, route: string): Promise<unknown> {
+  const response = await fetch(new URL(route, api), {
+    headers: headersFor(token, "application/vnd.github+json"),
+  });
+  if (response.status === 401) throw new SignedOut();
+  if (!response.ok) throw new Error(`GitHub answered ${response.status} to ${route}`);
+  return response.json();
+}
+
+export async function repositoryOf(api: string, token: string): Promise<string | undefined> {
+  const { installations } = InstallationsSchema.parse(
+    await asUser(api, token, "/user/installations"),
+  );
+  for (const { id } of installations) {
+    const route = `/user/installations/${id}/repositories`;
+    const { repositories } = RepositoriesSchema.parse(await asUser(api, token, route));
+    if (repositories[0]) return repositories[0].full_name;
+  }
+  return undefined;
+}
+
 async function fromGitHub(
-  env: Env,
+  reader: Reader,
   route: string,
   accept = "application/vnd.github+json",
 ): Promise<Response> {
-  const response = await fetch(urlOf(env, route), { headers: headersFor(env, accept) });
+  const response = await fetch(urlOf(reader, route), { headers: headersFor(reader.token, accept) });
   if (!response.ok) throw new Error(`GitHub answered ${response.status} to ${route}`);
   return response;
 }
 
-async function askedOfGitHub(env: Env, query: string, variables: object): Promise<unknown> {
-  const response = await fetch(new URL("/graphql", env.GITHUB_API_URL), {
+async function askedOfGitHub(reader: Reader, query: string, variables: object): Promise<unknown> {
+  const response = await fetch(new URL("/graphql", reader.api), {
     method: "POST",
-    headers: { ...headersFor(env, "application/json"), "content-type": "application/json" },
+    headers: {
+      ...headersFor(reader.token, "application/json"),
+      "content-type": "application/json",
+    },
     body: JSON.stringify({ query, variables }),
   });
   if (!response.ok) throw new Error(`GitHub answered ${response.status} to a GraphQL query`);
   return response.json();
 }
 
-async function neverChanging(env: Env, route: string, accept?: string): Promise<Response> {
-  const key = urlOf(env, route);
+async function neverChanging(reader: Reader, route: string, accept?: string): Promise<Response> {
+  const key = urlOf(reader, route);
   const cache = await caches.open("github");
   const cached = await cache.match(key);
   if (cached) return cached;
-  const body = await (await fromGitHub(env, route, accept)).arrayBuffer();
+  const body = await (await fromGitHub(reader, route, accept)).arrayBuffer();
   await cache.put(key, new Response(body, { headers: { "cache-control": NEVER_CHANGES } }));
   return new Response(body);
 }
 
-export async function branchesOf(env: Env): Promise<Branches> {
-  const [owner, name] = env.REPOSITORY.split("/");
+export async function branchesOf(reader: Reader): Promise<Branches> {
+  const [owner, name] = reader.repository.split("/");
   const listed: { name: string; changed: number }[] = [];
   let byDefault = "";
   let after: string | null = null;
   do {
-    const answer = await askedOfGitHub(env, BRANCHES, { owner, name, after });
+    const answer = await askedOfGitHub(reader, BRANCHES, { owner, name, after });
     const { defaultBranchRef, refs } = BranchesPageSchema.parse(answer).data.repository;
     byDefault = defaultBranchRef.name;
     for (const { name, target } of refs.nodes) {
@@ -116,27 +147,31 @@ export async function branchesOf(env: Env): Promise<Branches> {
   return { default: byDefault, others: others.map(({ name }) => name) };
 }
 
-export async function commitOf(env: Env, branch: string): Promise<string> {
+export async function commitOf(reader: Reader, branch: string): Promise<string> {
   const route = `commits/${encodeURIComponent(branch)}`;
-  const answer = await fromGitHub(env, route, "application/vnd.github.sha");
+  const answer = await fromGitHub(reader, route, "application/vnd.github.sha");
   return ShaSchema.parse(await answer.text());
 }
 
-export async function featureFilesAt(env: Env, commit: string) {
-  const listing = await fromGitHub(env, `git/trees/${commit}?recursive=1`);
+export async function featureFilesAt(reader: Reader, commit: string) {
+  const listing = await fromGitHub(reader, `git/trees/${commit}?recursive=1`);
   const { truncated, tree } = TreeSchema.parse(await listing.json());
   if (truncated) throw new Error(`GitHub truncated the tree of ${commit}`);
   const files = tree.filter(({ type, path }) => type === "blob" && FEATURE_PATH.test(path));
   return Promise.all(
     files.map(async ({ path, sha }) => {
-      const blob = await neverChanging(env, `git/blobs/${sha}`, "application/vnd.github.raw+json");
+      const blob = await neverChanging(
+        reader,
+        `git/blobs/${sha}`,
+        "application/vnd.github.raw+json",
+      );
       return { path, text: await blob.text() };
     }),
   );
 }
 
 export async function latestTestRun(
-  env: Env,
+  reader: Reader,
   branch: string,
   branches: Branches,
 ): Promise<TestRun | undefined> {
@@ -146,17 +181,20 @@ export async function latestTestRun(
     status: "completed",
     per_page: String(RUNS_A_PAGE),
   });
-  const workflow = encodeURIComponent(env.WORKFLOW);
-  const runs = await fromGitHub(env, `actions/workflows/${workflow}/runs?${finished}`);
+  const workflow = encodeURIComponent(reader.workflow);
+  const runs = await fromGitHub(reader, `actions/workflows/${workflow}/runs?${finished}`);
   const run = RunsSchema.parse(await runs.json()).workflow_runs.find(
     ({ repository, head_repository }) => head_repository?.id === repository.id,
   );
   if (!run) return undefined;
-  const listed = await fromGitHub(env, `actions/runs/${run.id}/artifacts?name=${RESULTS_ARTIFACT}`);
+  const listed = await fromGitHub(
+    reader,
+    `actions/runs/${run.id}/artifacts?name=${RESULTS_ARTIFACT}`,
+  );
   const { artifacts } = ArtifactsSchema.parse(await listed.json());
   const artifact = artifacts.find(({ expired }) => !expired);
   if (!artifact) return undefined;
-  const zip = await neverChanging(env, `actions/artifacts/${artifact.id}/zip`);
+  const zip = await neverChanging(reader, `actions/artifacts/${artifact.id}/zip`);
   const results = resultsInArtifact(await zip.arrayBuffer());
   return results && { commit: run.head_sha, finished: run.updated_at, results };
 }
