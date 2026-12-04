@@ -159,7 +159,13 @@ export function App() {
     <BranchInAddress value={branch}>
       <header className={classes.bar}>
         <Title order={1} className={classes.brand}>
-          <Link to={{}}>cockpit</Link>
+          <Link to={{}}>
+            <picture>
+              <source srcSet="/cockpit-dark.svg" media="(prefers-color-scheme: dark)" />
+              <img src="/cockpit.svg" alt="" width="32" height="32" />
+            </picture>
+            <span className={classes.wordmark}>cockpit</span>
+          </Link>
         </Title>
         {read && <span className={classes.repository}>{read.repository}</span>}
         {read && <BranchMenu branches={read.branches} shown={read.branch} />}

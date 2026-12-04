@@ -1,3 +1,12 @@
+/* the dotted paper of novibe.org */
+:global(body) {
+  background-image: radial-gradient(
+    color-mix(in srgb, var(--pt-ink) 16%, transparent) 1.2px,
+    transparent 1.4px
+  );
+  background-size: 26px 26px;
+}
+
 .bar {
   position: sticky;
   top: 0;
@@ -6,9 +15,10 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 4px 16px;
-  padding: 12px 20px;
-  background: var(--pt-panel);
-  border-bottom: 1px solid var(--pt-line);
+  padding: 10px 20px;
+  background: color-mix(in srgb, var(--pt-ground) 88%, transparent);
+  backdrop-filter: blur(8px);
+  border-bottom: 3px solid var(--pt-edge);
 }
 
 .brand {
@@ -19,9 +29,26 @@
 }
 
 .brand a {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   color: var(--pt-ink);
   font-size: inherit;
   font-weight: inherit;
+  text-decoration: none;
+}
+
+.wordmark {
+  padding: 0 12px;
+  color: #121212;
+  font-family: var(--pt-display);
+  font-size: 18px;
+  font-weight: 800;
+  background: var(--pt-mark);
+  border: 3px solid var(--pt-edge);
+  border-radius: 999px;
+  box-shadow: 3px 3px 0 var(--pt-shadow);
+  transform: rotate(-3deg);
 }
 
 .branch {
@@ -35,8 +62,9 @@
 }
 
 .repository {
-  font-size: 13px;
-  font-weight: 600;
+  font-family: var(--pt-display);
+  font-size: 15px;
+  font-weight: 700;
 }
 
 .totals {
@@ -88,7 +116,8 @@
 .groupTitle {
   margin: 22px 2px 8px;
   color: var(--pt-dim);
-  font-size: 11px;
+  font-family: var(--pt-display);
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -100,11 +129,12 @@
 }
 
 .panel {
-  margin-bottom: 14px;
+  margin-bottom: 18px;
   overflow: hidden;
   background: var(--pt-panel);
-  border: 1px solid var(--pt-line);
-  border-radius: 9px;
+  border: 3px solid var(--pt-edge);
+  border-radius: 16px;
+  box-shadow: 5px 5px 0 var(--pt-shadow);
 }
 
 .panelHead {
@@ -112,13 +142,14 @@
   align-items: center;
   gap: 10px;
   padding: 10px 14px;
-  border-bottom: 1px solid var(--pt-line);
+  border-bottom: 2px solid var(--pt-edge);
 }
 
 .panelTitle {
   margin: 0;
-  font-size: 14.5px;
-  font-weight: 700;
+  font-family: var(--pt-display);
+  font-size: 17px;
+  font-weight: 800;
   line-height: 1.5;
 }
 
@@ -138,10 +169,11 @@
 .progress {
   display: flex;
   flex: 0 0 auto;
-  height: 6px;
+  height: 10px;
   overflow: hidden;
   background: var(--pt-line);
-  border-radius: 3px;
+  border: 2px solid var(--pt-edge);
+  border-radius: 999px;
 }
 
 .progress > i {
@@ -183,17 +215,17 @@
 .feature {
   position: relative;
   background: var(--pt-card);
-  border: 1px solid var(--pt-line);
-  border-radius: 6px;
+  border: 2px solid var(--pt-line);
+  border-radius: 8px;
 }
 
 .feature:hover {
-  border-color: var(--pt-dim);
+  border-color: var(--pt-edge);
 }
 
 .picked {
-  border-color: var(--pt-dim);
-  box-shadow: inset 3px 0 0 var(--pt-ink);
+  border-color: var(--pt-edge);
+  box-shadow: inset 5px 0 0 var(--pt-mark);
 }
 
 .grab {
@@ -294,8 +326,9 @@
   scroll-margin-top: 64px;
   padding: 16px 18px;
   background: var(--pt-panel);
-  border: 1px solid var(--pt-line);
-  border-radius: 9px;
+  border: 3px solid var(--pt-edge);
+  border-radius: 16px;
+  box-shadow: 5px 5px 0 var(--pt-shadow);
 }
 
 .empty {
@@ -312,8 +345,8 @@
   margin-bottom: 6px;
   padding: 12px 14px;
   background: var(--pt-card);
-  border: 1px solid var(--pt-line);
-  border-radius: 8px;
+  border: 2px solid var(--pt-edge);
+  border-radius: 12px;
 }
 
 .fhead {
@@ -324,8 +357,8 @@
 
 .fid {
   margin: 0;
-  font-family: var(--mantine-font-family-monospace);
-  font-size: 15px;
+  font-family: var(--pt-display);
+  font-size: 18px;
   font-weight: 700;
   line-height: 1.4;
   overflow-wrap: anywhere;
@@ -388,7 +421,8 @@
 
 .rhead {
   margin: 0;
-  font-size: 14px;
+  font-family: var(--pt-display);
+  font-size: 15px;
   font-weight: 700;
   line-height: 1.5;
 }
