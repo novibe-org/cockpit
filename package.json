@@ -11,13 +11,12 @@
   },
   "devDependencies": {
     "@biomejs/biome": "^2.5.3",
-    "@novibe-org/gherkin-lint-plus": "^1.1.0",
+    "@novibe-org/gherkin-lint-plus": "^1.1.1",
     "likec4": "^1.61.1"
   },
   "packageManager": "pnpm@9.15.1",
   "pnpm": {
     "overrides": {
-      "cross-spawn@<7.1.0": "^7.1.0",
       "@esbuild-kit/core-utils>esbuild": "^0.25.12"
     }
   }
