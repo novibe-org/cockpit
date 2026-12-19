@@ -36,6 +36,7 @@ const INSTALLATION_ID = 7;
 const WORKFLOW = "ci.yml";
 const RESULTS_ARTIFACT = "test-results";
 const MAIN = "main";
+const BLOB_ASKED = /(\w+): object\(oid: "([0-9a-f]{40})"\) \{ \.\.\. on Blob \{ text \} \}/g;
 const BRANCHES_ASKED =
   /defaultBranchRef \{ name \}[\s\S]*refs\(refPrefix: "refs\/heads\/"[^)]*\)[\s\S]*committedDate/;
 
@@ -81,8 +82,11 @@ function branchNamed(name: string, repository = REPOSITORY): Branch {
   return branch;
 }
 
-const headOf = (name: string, repository = REPOSITORY) =>
-  sha1(`${repository} ${name} changed at ${branchNamed(name, repository).changed.toISOString()}`);
+function headOf(name: string, repository = REPOSITORY): string {
+  const { files, changed } = branchNamed(name, repository);
+  const tree = [...files].map(([path, text]) => `${path} ${blobShaOf(text)}`).sort();
+  return sha1(`${repository} ${name} changed at ${changed.toISOString()}\n${tree.join("\n")}`);
+}
 
 function directoriesOf(paths: string[]): string[] {
   const directories = new Set<string>();
@@ -155,6 +159,18 @@ function answerAsGraphQL(request: IncomingMessage, response: ServerResponse) {
       variables?: Record<string, unknown>;
     };
     const branches = repositories.get(`${variables.owner}/${variables.name}`);
+    const blobsAsked = [...query.matchAll(BLOB_ASKED)];
+    if (branches && blobsAsked.length > 0) {
+      const texts = [...branches.values()].flatMap(({ files }) => [...files.values()]);
+      const repository = Object.fromEntries(
+        blobsAsked.map(([, alias, sha]) => [
+          alias,
+          { text: texts.find((text) => blobShaOf(text) === sha) },
+        ]),
+      );
+      answerJson(response, { data: { repository } });
+      return;
+    }
     if (!BRANCHES_ASKED.test(query) || !branches) {
       answerJson(response, {
         data: null,
@@ -283,15 +299,7 @@ function answerAsGitHub(request: IncomingMessage, response: ServerResponse) {
     response.writeHead(302, { location }).end();
     return;
   }
-  const [, sha] = /^git\/blobs\/([0-9a-f]{40})$/.exec(route) ?? [];
-  const content = [...branchesIn(repository).values()]
-    .flatMap(({ files }) => [...files.values()])
-    .find((text) => blobShaOf(text) === sha);
-  if (content === undefined) {
-    response.writeHead(404).end();
-    return;
-  }
-  response.writeHead(200, { "content-type": "application/vnd.github.raw+json" }).end(content);
+  response.writeHead(404).end();
 }
 
 BeforeAll(async () => {
