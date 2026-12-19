@@ -207,7 +207,12 @@ export async function latestTestRun(
     per_page: String(RUNS_A_PAGE),
   });
   const workflow = encodeURIComponent(reader.workflow);
-  const runs = await fromGitHub(reader, `actions/workflows/${workflow}/runs?${finished}`);
+  const route = `actions/workflows/${workflow}/runs?${finished}`;
+  const runs = await fetch(urlOf(reader, route), {
+    headers: headersFor(reader.token, "application/vnd.github+json"),
+  });
+  if (runs.status === 404) return undefined;
+  if (!runs.ok) throw new Error(`GitHub answered ${runs.status} to ${route}`);
   const run = RunsSchema.parse(await runs.json()).workflow_runs.find(
     ({ repository, head_repository }) => head_repository?.id === repository.id,
   );
