@@ -65,14 +65,45 @@
   margin-left: auto;
 }
 
+:global(#root) {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+
 .footer {
-  padding: 0 20px 24px;
-  color: var(--pt-dim);
+  display: flex;
+  justify-content: flex-end;
+  padding: 12px 20px 20px;
   font-size: 12px;
 }
 
 .footer a {
-  color: inherit;
+  color: var(--pt-dim);
+  text-decoration: none;
+}
+
+.footer a:hover {
+  color: var(--pt-ink);
+  text-decoration: underline;
+}
+
+.welcome {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  max-width: 460px;
+  padding: 24px;
+}
+
+.welcomeText {
+  margin: 0;
+  color: var(--pt-dim);
+}
+
+.welcomeMore {
+  padding-top: 4px;
 }
 
 .repository {
@@ -88,6 +119,7 @@
 }
 
 .layout {
+  flex: 1;
   display: grid;
   grid-template-columns: minmax(340px, 1fr) minmax(420px, 1.05fr);
   gap: 18px;

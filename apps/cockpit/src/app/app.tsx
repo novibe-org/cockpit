@@ -1,4 +1,4 @@
-import { Button, Title } from "@mantine/core";
+import { Anchor, Button, Title } from "@mantine/core";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import type { Feature, Readable } from "../feature";
 import {
@@ -18,9 +18,10 @@ import { FeatureList } from "./list";
 import { Passed } from "./progress";
 import { AsWritten } from "./reading";
 import { RepositoryMenu } from "./repositories";
-import { agoFrom, counted, duplicateIdsIn, keyOf, scenariosIn } from "./shown";
+import { agoFrom, counted, cx, duplicateIdsIn, keyOf, scenariosIn } from "./shown";
 
 const NARROW = "(max-width: 900px)";
+const CONNECT_A_REPOSITORY = "https://github.com/novibe-org/cockpit#-connect-a-repository";
 
 function addressNow(): Address {
   const asked = new URLSearchParams(window.location.search);
@@ -156,6 +157,31 @@ function Notice({ children }: { children: ReactNode }) {
   );
 }
 
+function Welcome({
+  title,
+  text,
+  action,
+  children,
+}: {
+  title: string;
+  text: string;
+  action: { href: string; label: string };
+  children?: ReactNode;
+}) {
+  return (
+    <section className={cx(classes.panel, classes.welcome)}>
+      <Title order={2} className={classes.panelTitle}>
+        {title}
+      </Title>
+      <p className={classes.welcomeText}>{text}</p>
+      <Button component="a" href={action.href} size="md">
+        {action.label}
+      </Button>
+      {children && <div className={classes.welcomeMore}>{children}</div>}
+    </section>
+  );
+}
+
 export function App() {
   const { branch, feature: reading } = useAddress();
   const [repository, setRepository] = useState(remembered);
@@ -211,6 +237,11 @@ export function App() {
           width={200}
         />
         {read && <span className={classes.totals}>{testsOf(read)}</span>}
+        {read && !read.run && (
+          <Anchor href={CONNECT_A_REPOSITORY} size="xs">
+            Set up test results
+          </Anchor>
+        )}
         {answer && answer !== "signed out" && (
           <form method="post" action="/auth/sign-out" className={classes.signOut}>
             <Button type="submit" variant="subtle" size="compact-sm">
@@ -222,18 +253,24 @@ export function App() {
       <main className={classes.layout} {...dragging}>
         {answer === "signed out" && (
           <div className={classes.column}>
-            <Notice>
-              <a href="/auth/sign-in">Sign in with GitHub</a> to see the features you may read.{" "}
-              <a href="/privacy">What the cockpit keeps about you</a>
-            </Notice>
+            <Welcome
+              title="Sign in to the cockpit"
+              text="See the features, test results and plan of the repositories you gave the NoVibe app."
+              action={{ href: "/auth/sign-in", label: "Sign in with GitHub" }}
+            >
+              <Anchor href="/privacy" size="sm" c="dimmed">
+                What the cockpit keeps about you
+              </Anchor>
+            </Welcome>
           </div>
         )}
         {answer && typeof answer === "object" && "install" in answer && (
           <div className={classes.column}>
-            <Notice>
-              <a href={answer.install}>Install the NoVibe app</a> and choose the repositories it may
-              read.
-            </Notice>
+            <Welcome
+              title="One more step"
+              text="Install the NoVibe app and choose the repositories it may read."
+              action={{ href: answer.install, label: "Install the NoVibe app" }}
+            />
           </div>
         )}
         {answer === "failed" && (
