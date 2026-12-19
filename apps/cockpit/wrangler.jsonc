@@ -21,7 +21,7 @@
   ],
   "kv_namespaces": [
     { "binding": "SESSIONS", "id": "11793e61fdaa41a2a555ce39d74f9977" },
-    { "binding": "OAUTH_KV", "id": "TO_BE_CREATED_novibe-cockpit-grants" }
+    { "binding": "OAUTH_KV" }
   ],
   "vars": {
     "GITHUB_URL": "https://github.com",
