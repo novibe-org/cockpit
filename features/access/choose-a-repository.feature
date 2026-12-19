@@ -18,3 +18,8 @@ Feature: Choosing a repository
     Given I chose "acme/warehouse" on my laptop, and since then the NoVibe app is installed only on "acme/shop"
     When I open the cockpit there again the next day
     Then I see the features of "acme/shop", and nothing of "acme/warehouse"
+
+  Scenario: A change to the plan of a repository I can no longer read lands nowhere
+    Given I see the plan of "acme/warehouse", and the NoVibe app is then removed from it
+    When I start the epic "Stocktaking" on the page still open
+    Then I am told "acme/warehouse" can no longer be read, and "acme/shop" has no epic "Stocktaking"
