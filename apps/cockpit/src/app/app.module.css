@@ -16,7 +16,7 @@
   align-items: center;
   gap: 4px 16px;
   padding: 10px 20px;
-  background: color-mix(in srgb, var(--pt-ground) 88%, transparent);
+  background: var(--pt-panel);
   backdrop-filter: blur(8px);
   border-bottom: 3px solid var(--pt-edge);
 }
@@ -73,9 +73,21 @@
 
 .footer {
   display: flex;
-  justify-content: flex-end;
-  padding: 12px 20px 20px;
-  font-size: 12px;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 20px;
+  padding: 14px 20px;
+  color: var(--pt-dim);
+  font-size: 13px;
+  background: var(--pt-panel);
+  border-top: 2px solid var(--pt-line);
+}
+
+.footer nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
 }
 
 .footer a {
@@ -148,8 +160,29 @@
 
 .start {
   display: flex;
-  gap: 8px;
-  margin-bottom: 14px;
+  gap: 10px;
+  margin-bottom: 22px;
+}
+
+.startTitle {
+  margin-top: 4px;
+}
+
+.startInput {
+  color: var(--pt-ink);
+  background: var(--pt-panel);
+  border: 2px solid var(--pt-edge);
+  border-radius: 12px;
+}
+
+.startInput::placeholder {
+  color: var(--pt-dim);
+}
+
+.startButton {
+  border: 2px solid var(--pt-edge);
+  border-radius: 12px;
+  box-shadow: 3px 3px 0 var(--pt-shadow);
 }
 
 .grow {
@@ -193,8 +226,9 @@
 
 .panelHead {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
+  gap: 6px 10px;
   padding: 10px 14px;
   border-bottom: 2px solid var(--pt-edge);
 }
@@ -268,7 +302,7 @@
 
 .feature {
   position: relative;
-  background: var(--pt-card);
+  background: var(--pt-panel);
   border: 2px solid var(--pt-line);
   border-radius: 8px;
 }

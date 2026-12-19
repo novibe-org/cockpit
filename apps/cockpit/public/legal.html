@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" type="image/svg+xml" href="/cockpit.svg" />
+    <title>Legal notice · NoVibe cockpit</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        --ink: #121212;
+        --dim: #55555e;
+        --ground: #fff6e5;
+        --panel: #ffffff;
+        --line: #e3e1dc;
+        --link: #6834d9;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --ink: #fff6e5;
+          --dim: #b3ab9c;
+          --ground: #121212;
+          --panel: #1c1b19;
+          --line: #3a3631;
+          --link: #ad8ffa;
+        }
+      }
+      body {
+        display: flex;
+        flex-direction: column;
+        min-height: 100vh;
+        margin: 0;
+        color: var(--ink);
+        font: 15px/1.6 system-ui, -apple-system, "Segoe UI", sans-serif;
+        background: var(--ground);
+      }
+      main {
+        flex: 1;
+        box-sizing: border-box;
+        width: 100%;
+        max-width: 680px;
+        margin: 0 auto;
+        padding: 32px 16px 64px;
+      }
+      h1 {
+        font-size: 26px;
+        line-height: 1.25;
+      }
+      h2 {
+        margin-top: 32px;
+        font-size: 17px;
+      }
+      a {
+        color: var(--link);
+      }
+      .dim {
+        color: var(--dim);
+        font-size: 13px;
+      }
+      footer {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        gap: 8px 20px;
+        padding: 14px 20px;
+        color: var(--dim);
+        font-size: 13px;
+        background: var(--panel);
+        border-top: 2px solid var(--line);
+      }
+      footer nav {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px 18px;
+      }
+      footer a {
+        color: var(--dim);
+        text-decoration: none;
+      }
+      footer a:hover {
+        color: var(--ink);
+        text-decoration: underline;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <p class="dim"><a href="/">Back to the cockpit</a></p>
+      <h1>Legal notice</h1>
+      <p>
+        The NoVibe cockpit is part of NoVibe, an open-source, non-commercial project. It is not
+        operated as a business or for economic gain.
+      </p>
+
+      <h2>Responsible for this service</h2>
+      <p>
+        Stefan Stührmann<br />
+        Portugal<br />
+        Contact: <a href="mailto:stefan@novibe.org">stefan@novibe.org</a>
+      </p>
+      <p>
+        As a non-commercial private project, no postal address or tax number is published. Please
+        use the email above for any enquiry.
+      </p>
+
+      <h2>Hosting</h2>
+      <p>
+        The cockpit runs on Cloudflare (Cloudflare, Inc., 101 Townsend St, San Francisco, CA 94107,
+        USA). See the <a href="/privacy">privacy notice</a> for what this means for your data.
+      </p>
+
+      <h2>Liability for links</h2>
+      <p>
+        The cockpit links to external websites operated by third parties, over whose content we
+        have no control. No liability is accepted for the content of such external sites;
+        responsibility lies with their respective operators.
+      </p>
+    </main>
+    <footer>
+      <span>NoVibe cockpit</span>
+      <nav aria-label="about the cockpit">
+        <a href="/legal">Legal notice</a>
+        <a href="/privacy">Privacy</a>
+        <a href="https://github.com/novibe-org/cockpit">Source on GitHub</a>
+      </nav>
+    </footer>
+  </body>
+</html>

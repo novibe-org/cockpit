@@ -335,7 +335,12 @@ export function App() {
         )}
       </main>
       <footer className={classes.footer}>
-        <a href="/privacy">Privacy</a>
+        <span>NoVibe cockpit</span>
+        <nav aria-label="about the cockpit">
+          <a href="/legal">Legal notice</a>
+          <a href="/privacy">Privacy</a>
+          <a href="https://github.com/novibe-org/cockpit">Source on GitHub</a>
+        </nav>
       </footer>
     </BranchInAddress>
   );

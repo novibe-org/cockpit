@@ -10,3 +10,13 @@ Then(
     await page.getByText("kept on the server for up to 8 hours").waitFor();
   },
 );
+
+Then(
+  "they can read who runs the cockpit and how to reach them",
+  async function (this: CockpitWorld) {
+    const page = this.page();
+    await page.getByRole("contentinfo").getByRole("link", { name: "Legal notice" }).click();
+    await page.getByRole("heading", { name: "Legal notice" }).waitFor();
+    await page.getByText("stefan@novibe.org").first().waitFor();
+  },
+);
