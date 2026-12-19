@@ -1,0 +1,114 @@
+name: screens
+
+# For the review: the screens a pull request changes, as one comment on it. The scenarios whose
+# feature file changed, or whose page ran a changed source file, are run on the pull request and
+# again on its base branch; each screen they end on is shown next to the other.
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: screens-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  take:
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    env:
+      BASE: ${{ github.base_ref }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: The files this pull request changes
+        id: changed
+        run: |
+          files=$(git diff --name-only "origin/$BASE...HEAD" | grep -E '^(features/|apps/cockpit/(src/app|public)/)' | tr '\n' ' ' || true)
+          echo "files=$files" >> "$GITHUB_OUTPUT"
+      - if: steps.changed.outputs.files != ''
+        uses: pnpm/action-setup@v4
+      - if: steps.changed.outputs.files != ''
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - if: steps.changed.outputs.files != ''
+        name: The screens on the pull request
+        env:
+          SCREENS_CHANGED: ${{ steps.changed.outputs.files }}
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm --filter @novibe/cockpit exec playwright install --with-deps chromium
+          pnpm --filter @novibe/cockpit build
+          pnpm --filter @novibe/cockpit test:features || true
+          mkdir -p screens && mv apps/cockpit/test/screens screens/head
+      - if: steps.changed.outputs.files != ''
+        name: The same scenarios on the base branch
+        env:
+          SCREENS_OF: ${{ github.workspace }}/screens/head/screens.json
+        run: |
+          git worktree add -q ../base "origin/$BASE"
+          cd ../base
+          pnpm install --frozen-lockfile
+          pnpm --filter @novibe/cockpit build
+          pnpm --filter @novibe/cockpit test:features || true
+          mv apps/cockpit/test/screens "$GITHUB_WORKSPACE/screens/base" || mkdir -p "$GITHUB_WORKSPACE/screens/base"
+      - if: steps.changed.outputs.files != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: screens
+          path: screens
+
+  # Only this job may write, and it runs no code from packages or from the pull request's tests.
+  post:
+    needs: take
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      PR: ${{ github.event.pull_request.number }}
+      SHA: ${{ github.event.pull_request.head.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/scripts
+          persist-credentials: false
+      - id: taken
+        uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: screens
+          path: screens
+      - if: steps.taken.outcome == 'success'
+        run: >
+          node .github/scripts/screens-comment.mjs screens/head screens/base out
+          "https://github.com/$REPO/blob/screens/pr-$PR/$SHA/{file}?raw=true"
+      - if: steps.taken.outcome == 'success'
+        name: Keep the screens on the screens branch
+        run: |
+          ls out/*.png >/dev/null 2>&1 || exit 0
+          mkdir shots && cd shots && git init -q
+          git remote add origin "https://x-access-token:$GH_TOKEN@github.com/$REPO.git"
+          if git fetch -q --depth 1 origin screens; then git checkout -q -b screens FETCH_HEAD
+          else git checkout -q --orphan screens; fi
+          rm -rf "pr-$PR" && mkdir -p "pr-$PR/$SHA" && cp ../out/*.png "pr-$PR/$SHA/"
+          git add -A
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -qm "Screens of #$PR at $SHA"
+          git push -q origin screens
+      - if: steps.taken.outcome == 'success'
+        name: Comment on the pull request
+        run: |
+          comment=$(gh api "repos/$REPO/issues/$PR/comments" --paginate -q '.[]
+            | select(.user.login == "github-actions[bot]" and (.body | startswith("<!-- screens-changed -->")))
+            | .id' | head -1)
+          if [ -n "$comment" ]; then gh api -X PATCH "repos/$REPO/issues/comments/$comment" -F body=@out/comment.md >/dev/null
+          else gh api "repos/$REPO/issues/$PR/comments" -F body=@out/comment.md >/dev/null; fi

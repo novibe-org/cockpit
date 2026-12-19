@@ -19,6 +19,7 @@ import { createTestHarness, type TestHarness } from "wrangler";
 import type { Change, Plan } from "../../src/plan";
 import { epics, picks } from "../../src/worker/tables";
 import { resultsArtifact, type Verdict } from "./run";
+import { ended, finished, ran, watching } from "./screens";
 
 setDefaultTimeout(60_000);
 
@@ -344,6 +345,7 @@ BeforeAll(async () => {
 });
 
 AfterAll(async () => {
+  finished();
   await Promise.all([
     browser?.close(),
     cockpit?.close(),
@@ -362,6 +364,7 @@ export class CockpitWorld extends World {
   scenario = "";
   shown: string | undefined;
   earlierSession: Cookie | undefined;
+  private ran = new Set<string>();
   private signedIn = false;
   private context: BrowserContext | undefined;
   private current: Page | undefined;
@@ -475,8 +478,8 @@ export class CockpitWorld extends World {
   }
 
   async openAgain() {
-    await this.current?.close();
-    this.current = await this.context?.newPage();
+    await this.leave();
+    this.current = await this.newPage();
     await this.page().goto(new URL("/", cockpitUrl).toString());
   }
 
@@ -497,13 +500,13 @@ export class CockpitWorld extends World {
     await this.close();
     this.context = await browser.newContext();
     await this.context.addCookies([session]);
-    this.current = await this.context.newPage();
+    this.current = await this.newPage();
     await this.current.goto(new URL("/", cockpitUrl).toString());
   }
 
   async openSignedOut() {
     this.context ??= await browser.newContext();
-    this.current ??= await this.context.newPage();
+    this.current ??= await this.newPage();
     await this.current.goto(new URL("/", cockpitUrl).toString());
   }
 
@@ -515,7 +518,25 @@ export class CockpitWorld extends World {
     await page.goto(address.toString());
   }
 
+  private async newPage(): Promise<Page> {
+    if (!this.context) throw new Error("the browser is not open yet");
+    const page = await this.context.newPage();
+    await watching(page);
+    return page;
+  }
+
+  private async leave() {
+    for (const file of await ran(this.current)) this.ran.add(file);
+    await this.current?.close();
+  }
+
+  async end(pickleUri: string, scenario: string) {
+    for (const file of await ran(this.current)) this.ran.add(file);
+    await ended(this.current, pickleUri, scenario, this.ran);
+  }
+
   async close() {
+    for (const file of await ran(this.current)) this.ran.add(file);
     await this.context?.close();
   }
 
@@ -543,6 +564,7 @@ Before(async () => {
   await plan.batch([plan.delete(picks), plan.delete(epics)]);
 });
 
-After(async function (this: CockpitWorld) {
+After(async function (this: CockpitWorld, { pickle }) {
+  await this.end(pickle.uri, pickle.name);
   await this.close();
 });

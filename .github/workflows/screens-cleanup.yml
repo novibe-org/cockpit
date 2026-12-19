@@ -1,0 +1,29 @@
+name: screens-cleanup
+
+on:
+  pull_request:
+    types: [closed]
+
+permissions:
+  contents: write
+
+jobs:
+  remove:
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      PR: ${{ github.event.pull_request.number }}
+    steps:
+      - name: Remove the pull request's screens
+        run: |
+          mkdir shots && cd shots && git init -q
+          git remote add origin "https://x-access-token:$GH_TOKEN@github.com/$REPO.git"
+          git fetch -q --depth 1 origin screens || exit 0
+          git checkout -q -b screens FETCH_HEAD
+          [ -d "pr-$PR" ] || exit 0
+          git rm -rq "pr-$PR"
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -qm "Remove the screens of #$PR, closed"
+          git push -q origin screens
