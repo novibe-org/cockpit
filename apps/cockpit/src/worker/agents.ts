@@ -2,12 +2,13 @@ import { authorizationErrorRedirect } from "@cloudflare/workers-oauth-provider";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import { z } from "zod";
+import { type Change, ChangeSchema } from "../plan";
 import type { Env } from "./env";
 import { changed, planOf } from "./plan";
 import { readerWith } from "./reading";
 import { exchanged } from "./session";
 
-type Granted = { token: string };
+type Granted = { token: string; expiresAt: number };
 
 const escaped = (text: string) => text.replace(/[&<>"']/g, (char) => `&#${char.charCodeAt(0)};`);
 
@@ -125,13 +126,18 @@ export async function agentSignedIn(request: Request, env: Env): Promise<Respons
       "user-agent": "novibe-cockpit",
     },
   });
-  const { id } = UserSchema.parse(await user.json());
+  const known = UserSchema.safeParse(user.ok ? await user.json() : undefined);
+  if (!known.success) {
+    headers.set("location", authorizationErrorRedirect(asked, "access_denied"));
+    return new Response(null, { status: 302, headers });
+  }
+  const { id } = known.data;
   const { redirectTo } = await oauth.completeAuthorization({
     request: asked,
     userId: String(id),
     metadata: {},
     scope: asked.scope,
-    props: { token: token.token } satisfies Granted,
+    props: { token: token.token, expiresAt: Date.now() + token.lifetime * 1000 } satisfies Granted,
   });
   headers.set("location", redirectTo);
   return new Response(null, { status: 302, headers });
@@ -156,6 +162,13 @@ function roadmapTools(env: Env, granted: Granted): McpServer {
     return { repository, ids: plan.epics, roadmap: JSON.stringify({ repository, epics }) };
   };
 
+  // the same checks as a change from the page, then the same rules
+  const changedBy = async (repository: string, change: Change) => {
+    const checked = ChangeSchema.safeParse(change);
+    if (!checked.success) return { refused: checked.error.issues[0]?.message ?? "not a change" };
+    return changed(env.PLAN, repository, checked.data);
+  };
+
   server.registerTool(
     "roadmap",
     {
@@ -177,7 +190,7 @@ function roadmapTools(env: Env, granted: Granted): McpServer {
     async (args) => {
       const read = await roadmapOf(args.repository);
       if ("refused" in read) return refused(read.refused ?? "");
-      const answer = await changed(env.PLAN, read.repository, {
+      const answer = await changedBy(read.repository, {
         change: "start",
         title: args.title,
       });
@@ -203,7 +216,7 @@ function roadmapTools(env: Env, granted: Granted): McpServer {
       if ("refused" in read) return refused(read.refused ?? "");
       const epic = read.ids?.find(({ title }) => title.toLowerCase() === args.epic.toLowerCase());
       if (!epic) return refused(`there is no epic "${args.epic}"`);
-      const answer = await changed(env.PLAN, read.repository, {
+      const answer = await changedBy(read.repository, {
         change: "pick",
         feature: args.feature,
         epic: epic.id,
@@ -228,3 +241,9 @@ export const roadmapServer = {
     return transport.handleRequest(request);
   },
 };
+
+// A grant, and every token it gives, ends when the GitHub user access token inside it does.
+export function lastingAsItsToken({ props }: { props: Granted }) {
+  const left = Math.max(1, Math.floor((props.expiresAt - Date.now()) / 1000));
+  return { refreshTokenTTL: left, accessTokenTTL: Math.min(left, 60 * 60) };
+}

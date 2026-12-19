@@ -1,7 +1,7 @@
 import { OAuthProvider } from "@cloudflare/workers-oauth-provider";
 import type { Branches, Feature, Run } from "../feature";
 import { ChangeSchema, type Planned } from "../plan";
-import { agentSignedIn, authorizing, roadmapServer } from "./agents";
+import { agentSignedIn, authorizing, lastingAsItsToken, roadmapServer } from "./agents";
 import type { Env } from "./env";
 import { branchesOf, featureFilesAt, latestTestRun } from "./github";
 import { parsed } from "./parse";
@@ -109,8 +109,7 @@ function providerAt(origin: string): OAuthProvider<Env> {
     tokenEndpoint: "/oauth/token",
     clientRegistrationEndpoint: "/oauth/register",
     scopesSupported: ["roadmap"],
-    // a grant lasts no longer than the GitHub user access token inside it
-    refreshTokenTTL: 8 * 60 * 60,
+    tokenExchangeCallback: lastingAsItsToken,
     resourceMetadata: { resource: `${origin}/mcp`, authorization_servers: [origin] },
   });
   providers.set(origin, provider);

@@ -30,7 +30,7 @@ rules as the page. The Worker is the OAuth 2.1 server MCP asks for, through Clou
 `workers-oauth-provider`: an agent registers, the person allows it on the cockpit's consent page,
 then signs in through the NoVibe app as on the page, and the agent gets a token of the cockpit's.
 The person's GitHub user access token stays in the grant in the `OAUTH_KV` namespace, encrypted
-with that token, and a grant lasts no longer than it, eight hours.
+with that token, and a grant and its tokens end when the GitHub token inside it does.
 
 The branch chooser next to the cockpit's name lists the default branch first, set apart, then every
 other branch, the most recently changed first by the date of its head commit. The branch shown is
