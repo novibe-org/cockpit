@@ -16,6 +16,11 @@ model {
     description 'Decides what gets built, and in which order.'
   }
 
+  agent = external 'Agent' {
+    technology 'An MCP client: Claude Code, Claude Desktop, a factory'
+    description 'Plans for the driver, a person or an agent, without the cockpit open.'
+  }
+
   github = external 'GitHub' {
     technology 'GitHub REST and GraphQL APIs · GitHub Apps'
     description 'Where the project\'s repository, its branches and its CI runs live, and where people sign in and install the NoVibe app.'
@@ -30,4 +35,5 @@ model {
   }
 
   driver -> github 'installs the NoVibe app on the repositories it may read'
+  driver -> agent 'asks to plan'
 }

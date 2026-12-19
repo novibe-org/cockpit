@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
@@ -12,6 +12,8 @@ import {
   setWorldConstructor,
   World,
 } from "@cucumber/cucumber";
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 import { type Browser, type BrowserContext, type Cookie, chromium, type Page } from "playwright";
@@ -245,6 +247,10 @@ function answerAsGitHub(request: IncomingMessage, response: ServerResponse) {
     answerAsGraphQL(request, response);
     return;
   }
+  if (url.pathname === "/user") {
+    answerJson(response, { login: "driver-1", id: 7001 });
+    return;
+  }
   if (url.pathname === "/user/installations") {
     const installations = installedOn.length ? [{ id: INSTALLATION_ID, app_slug: APP_SLUG }] : [];
     answerJson(response, { total_count: installations.length, installations });
@@ -318,7 +324,7 @@ BeforeAll(async () => {
       assets: {
         directory: join(COCKPIT_DIR, "dist"),
         not_found_handling: "single-page-application",
-        run_worker_first: ["/api/*", "/auth/*"],
+        run_worker_first: ["/api/*", "/auth/*", "/mcp", "/authorize", "/oauth/*", "/.well-known/*"],
       },
       d1_databases: [
         {
@@ -327,7 +333,10 @@ BeforeAll(async () => {
           migrations_dir: join(COCKPIT_DIR, "migrations"),
         },
       ],
-      kv_namespaces: [{ binding: "SESSIONS", id: "novibe-cockpit-sessions" }],
+      kv_namespaces: [
+        { binding: "SESSIONS", id: "novibe-cockpit-sessions" },
+        { binding: "OAUTH_KV", id: "novibe-cockpit-grants" },
+      ],
       vars: {
         GITHUB_URL: `http://127.0.0.1:${port}`,
         GITHUB_API_URL: `http://127.0.0.1:${port}`,
@@ -364,6 +373,9 @@ export class CockpitWorld extends World {
   scenario = "";
   shown: string | undefined;
   earlierSession: Cookie | undefined;
+  heard: string | undefined;
+  refusal: { status: number; challenge: string; body: string } | undefined;
+  private agentToken: string | undefined;
   private ran = new Set<string>();
   private signedIn = false;
   private context: BrowserContext | undefined;
@@ -462,6 +474,79 @@ export class CockpitWorld extends World {
       .from(epics)
       .where(eq(epics.repository, repository));
     return started.map(({ title }) => title);
+  }
+
+  private async agentSignsIn(): Promise<string> {
+    if (this.agentToken) return this.agentToken;
+    await this.signIn();
+    const page = this.page();
+    const back = `http://127.0.0.1:${(github.address() as AddressInfo).port}/agent-callback`;
+    const registered = await page.request.post(new URL("/oauth/register", cockpitUrl).toString(), {
+      data: { client_name: "An agent", redirect_uris: [back], token_endpoint_auth_method: "none" },
+    });
+    const { client_id } = (await registered.json()) as { client_id: string };
+    const verifier = randomUUID() + randomUUID();
+    const challenge = createHash("sha256").update(verifier).digest("base64url");
+    const authorize = new URL("/authorize", cockpitUrl);
+    authorize.search = new URLSearchParams({
+      response_type: "code",
+      client_id,
+      redirect_uri: back,
+      code_challenge: challenge,
+      code_challenge_method: "S256",
+      state: "the agent's state",
+    }).toString();
+    await page.goto(authorize.toString());
+    await page.getByRole("button", { name: "Allow" }).click();
+    await page.waitForURL((address) => address.toString().startsWith(back));
+    const code = new URL(page.url()).searchParams.get("code") ?? "";
+    const exchanged = await page.request.post(new URL("/oauth/token", cockpitUrl).toString(), {
+      form: {
+        grant_type: "authorization_code",
+        code,
+        redirect_uri: back,
+        client_id,
+        code_verifier: verifier,
+      },
+    });
+    const { access_token } = (await exchanged.json()) as { access_token: string };
+    this.agentToken = access_token;
+    return access_token;
+  }
+
+  async fromAnAgent(tool: string, args: Record<string, string>): Promise<string> {
+    const token = await this.agentSignsIn();
+    const client = new Client({ name: "an agent", version: "1.0.0" });
+    const transport = new StreamableHTTPClientTransport(new URL("/mcp", cockpitUrl), {
+      requestInit: { headers: { authorization: `Bearer ${token}` } },
+    });
+    await client.connect(transport);
+    const answer = await client.callTool({ name: tool, arguments: args });
+    await client.close();
+    const [first] = answer.content as { type: string; text: string }[];
+    if (answer.isError) throw new Error(`the cockpit refused ${tool}: ${first?.text}`);
+    return first?.text ?? "";
+  }
+
+  async fromAnAgentNotSignedIn() {
+    const answer = await fetch(new URL("/mcp", cockpitUrl), {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        accept: "application/json, text/event-stream",
+      },
+      body: JSON.stringify({
+        jsonrpc: "2.0",
+        id: 1,
+        method: "tools/call",
+        params: { name: "roadmap", arguments: {} },
+      }),
+    });
+    return {
+      status: answer.status,
+      challenge: answer.headers.get("www-authenticate") ?? "",
+      body: await answer.text(),
+    };
   }
 
   page(): Page {

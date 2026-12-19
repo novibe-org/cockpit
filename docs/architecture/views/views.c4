@@ -2,19 +2,19 @@ views {
 
   view context {
     title 'Context'
-    include novibe, driver, github
+    include novibe, driver, agent, github
     autoLayout LeftRight
   }
 
   view novibe of novibe {
     title 'Level 1: NoVibe'
-    include *, driver, github
+    include *, driver, agent, github
     autoLayout LeftRight
   }
 
   view cockpit of novibe.cockpit {
     title 'Level 2: cockpit'
-    include *, driver, github
+    include *, driver, agent, github
     autoLayout LeftRight
   }
 
@@ -45,6 +45,20 @@ views {
     novibe.cockpit.worker -> github 'exchanges the code for a user access token'
     novibe.cockpit.worker -> novibe.cockpit.sessions 'keeps the token under a new session id'
     novibe.cockpit.worker -> driver 'the session id in a cookie, and back to the cockpit'
+    autoLayout TopBottom
+  }
+
+  dynamic view agentSignIn {
+    title 'Runtime: an agent signs in, for the driver'
+    agent -> novibe.cockpit.worker 'calls the MCP server without a token'
+    novibe.cockpit.worker -> agent 'refused, with where to sign in (OAuth 2.1 metadata)'
+    agent -> novibe.cockpit.worker 'registers, and sends the person to authorize it'
+    novibe.cockpit.worker -> github 'sends the person to authorize the NoVibe app, with a state value'
+    github -> novibe.cockpit.worker 'returns the person with a code and the state value'
+    novibe.cockpit.worker -> github 'exchanges the code for a user access token'
+    novibe.cockpit.worker -> novibe.cockpit.grants 'keeps a grant, the user access token encrypted in it'
+    novibe.cockpit.worker -> agent 'a code, which the agent exchanges for its token'
+    agent -> novibe.cockpit.worker 'calls the MCP server with its token'
     autoLayout TopBottom
   }
 

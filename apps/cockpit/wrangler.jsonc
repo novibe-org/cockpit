@@ -9,7 +9,7 @@
   "assets": {
     "directory": "./dist",
     "not_found_handling": "single-page-application",
-    "run_worker_first": ["/api/*", "/auth/*"]
+    "run_worker_first": ["/api/*", "/auth/*", "/mcp", "/authorize", "/oauth/*", "/.well-known/*"]
   },
   "d1_databases": [
     {
@@ -19,7 +19,10 @@
       "migrations_dir": "migrations"
     }
   ],
-  "kv_namespaces": [{ "binding": "SESSIONS", "id": "11793e61fdaa41a2a555ce39d74f9977" }],
+  "kv_namespaces": [
+    { "binding": "SESSIONS", "id": "11793e61fdaa41a2a555ce39d74f9977" },
+    { "binding": "OAUTH_KV" }
+  ],
   "vars": {
     "GITHUB_URL": "https://github.com",
     "GITHUB_API_URL": "https://api.github.com",
