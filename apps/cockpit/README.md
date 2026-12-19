@@ -20,7 +20,8 @@ longer among them rather than make it to another. The browser remembers the repo
 shown in `localStorage` and asks for it next time. Without one they
 are asked to install the app and choose its repositories. What the cockpit keeps, for how long and
 with whom is in the privacy notice, `public/privacy.html`, served at `/privacy` and linked from the
-sign-in and the footer; a change to what it keeps changes that notice too.
+sign-in and the footer; a change to what it keeps changes that notice too. Who runs it is in the
+legal notice, `public/legal.html` at `/legal`, linked from the footer.
 
 The branch chooser next to the cockpit's name lists the default branch first, set apart, then every
 other branch, the most recently changed first by the date of its head commit. The branch shown is

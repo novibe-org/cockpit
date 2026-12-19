@@ -14,6 +14,7 @@ const violet: MantineColorsTuple = [
 ];
 
 const paper = "#fff6e5";
+const ground = "#f2f1ee";
 const ink = "#121212";
 
 export const theme = createTheme({
@@ -21,7 +22,7 @@ export const theme = createTheme({
   primaryShade: { light: 7, dark: 4 },
   colors: { violet },
   black: ink,
-  white: paper,
+  white: "#ffffff",
   fontFamily: '"Inter Variable", system-ui, -apple-system, "Segoe UI", sans-serif',
   fontFamilyMonospace: 'ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace',
   headings: {
@@ -39,23 +40,23 @@ export const cockpitVariables: CSSVariablesResolver = () => ({
     "--pt-display": '"Bricolage Grotesque Variable", "Inter Variable", system-ui, sans-serif',
   },
   light: {
-    "--mantine-color-body": paper,
+    "--mantine-color-body": ground,
     "--mantine-color-text": ink,
     "--pt-ink": ink,
     "--pt-dim": "#55555e",
     "--pt-edge": ink,
     "--pt-shadow": ink,
-    "--pt-line": "#e2d8c4",
-    "--pt-ground": paper,
+    "--pt-line": "#e3e1dc",
+    "--pt-ground": ground,
     "--pt-panel": "#ffffff",
-    "--pt-card": "#fffaf0",
+    "--pt-card": "#f7f6f3",
     "--pt-mark": "#ffd60a",
     "--pt-syntax": "#6834d9",
     "--pt-soft": "#b85200",
     "--pt-pass": "#0b8a69",
     "--pt-fail": "#d61f69",
     "--pt-idle": "#8a8a94",
-    "--pt-future": "#d9cfbb",
+    "--pt-future": "#dcd9d2",
   },
   dark: {
     "--mantine-color-body": ink,

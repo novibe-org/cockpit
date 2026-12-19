@@ -10,7 +10,9 @@
         color-scheme: light dark;
         --ink: #121212;
         --dim: #55555e;
-        --ground: #fff6e5;
+        --ground: #f2f1ee;
+        --panel: #ffffff;
+        --line: #e3e1dc;
         --link: #6834d9;
       }
       @media (prefers-color-scheme: dark) {
@@ -18,16 +20,27 @@
           --ink: #fff6e5;
           --dim: #b3ab9c;
           --ground: #121212;
+          --panel: #1c1b19;
+          --line: #3a3631;
           --link: #ad8ffa;
         }
       }
       body {
-        max-width: 680px;
-        margin: 0 auto;
-        padding: 32px 16px 64px;
+        display: flex;
+        flex-direction: column;
+        min-height: 100vh;
+        margin: 0;
         color: var(--ink);
         font: 15px/1.6 system-ui, -apple-system, "Segoe UI", sans-serif;
         background: var(--ground);
+      }
+      main {
+        flex: 1;
+        box-sizing: border-box;
+        width: 100%;
+        max-width: 680px;
+        margin: 0 auto;
+        padding: 32px 16px 64px;
       }
       h1 {
         font-size: 26px;
@@ -44,9 +57,34 @@
         color: var(--dim);
         font-size: 13px;
       }
+      footer {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        gap: 8px 20px;
+        padding: 14px 20px;
+        color: var(--dim);
+        font-size: 13px;
+        background: var(--panel);
+        border-top: 2px solid var(--line);
+      }
+      footer nav {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px 18px;
+      }
+      footer a {
+        color: var(--dim);
+        text-decoration: none;
+      }
+      footer a:hover {
+        color: var(--ink);
+        text-decoration: underline;
+      }
     </style>
   </head>
   <body>
+    <main>
     <p class="dim"><a href="/">Back to the cockpit</a></p>
     <h1>Privacy at the NoVibe Cockpit</h1>
     <p>
@@ -130,5 +168,14 @@
     </ul>
 
     <p class="dim">Last updated: 19 December 2026.</p>
+    </main>
+    <footer>
+      <span>NoVibe cockpit</span>
+      <nav aria-label="about the cockpit">
+        <a href="/legal">Legal notice</a>
+        <a href="/privacy">Privacy</a>
+        <a href="https://github.com/novibe-org/cockpit">Source on GitHub</a>
+      </nav>
+    </footer>
   </body>
 </html>

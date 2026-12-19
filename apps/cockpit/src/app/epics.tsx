@@ -252,12 +252,12 @@ export function Epics({
         <TextInput
           aria-label="Epic title"
           placeholder="The title of a new epic"
-          size="xs"
+          size="sm"
           className={classes.grow}
           value={title}
           onChange={(event) => setTitle(event.currentTarget.value)}
         />
-        <Button type="submit" size="xs" variant="default">
+        <Button type="submit" size="sm">
           Start epic
         </Button>
       </form>
