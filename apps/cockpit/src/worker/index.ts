@@ -16,7 +16,11 @@ import { signedIn, signingIn, tokenOf } from "./session";
 
 type Reading = { reader: Reader; repositories: string[] } | { answer: Response };
 
-async function readerFor(request: Request, env: Env): Promise<Reading> {
+async function readerFor(
+  request: Request,
+  env: Env,
+  otherwise: "the first" | "refused",
+): Promise<Reading> {
   const signedOut = { answer: Response.json({ error: "not signed in" }, { status: 401 }) };
   const token = await tokenOf(request, env);
   if (!token) return signedOut;
@@ -29,7 +33,12 @@ async function readerFor(request: Request, env: Env): Promise<Reading> {
     return { answer: Response.json({ error: "could not ask GitHub" }, { status: 502 }) };
   }
   const asked = new URL(request.url).searchParams.get("repository");
-  const repository = repositories.find((each) => each === asked) ?? repositories[0];
+  const found = repositories.find((each) => each === asked);
+  if (asked && !found && otherwise === "refused") {
+    const refused = `${asked} can no longer be read`;
+    return { answer: Response.json({ refused }, { status: 404 }) };
+  }
+  const repository = found ?? repositories[0];
   if (!repository) {
     const install = new URL(`/apps/${env.GITHUB_APP_SLUG}/installations/new`, env.GITHUB_URL);
     const answer = { install: install.toString() } satisfies ToInstall;
@@ -40,7 +49,7 @@ async function readerFor(request: Request, env: Env): Promise<Reading> {
 }
 
 async function withThePlan(request: Request, env: Env): Promise<Response> {
-  const reading = await readerFor(request, env);
+  const reading = await readerFor(request, env, "the first");
   if ("answer" in reading) return reading.answer;
   const { reader, repositories } = reading;
   const asked = new URL(request.url).searchParams;
@@ -79,7 +88,7 @@ async function withThePlan(request: Request, env: Env): Promise<Response> {
 }
 
 async function changing(request: Request, env: Env): Promise<Response> {
-  const reading = await readerFor(request, env);
+  const reading = await readerFor(request, env, "refused");
   if ("answer" in reading) return reading.answer;
   if (!request.headers.get("content-type")?.startsWith("application/json")) {
     return Response.json({ refused: "a change is sent as JSON" }, { status: 415 });

@@ -12,6 +12,7 @@ import {
   setWorldConstructor,
   World,
 } from "@cucumber/cucumber";
+import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 import { type Browser, type BrowserContext, chromium, type Page } from "playwright";
 import { createTestHarness, type TestHarness } from "wrangler";
@@ -433,6 +434,15 @@ export class CockpitWorld extends World {
     if (!response.ok()) throw new Error(`the plan answered ${response.status()}`);
     this.plan = (await response.json()) as Plan;
     return this.plan;
+  }
+
+  async epicsOf(repository: string): Promise<string[]> {
+    const { PLAN } = await cockpit.getWorker<{ PLAN: D1Database }>().getEnv();
+    const started = await drizzle(PLAN)
+      .select({ title: epics.title })
+      .from(epics)
+      .where(eq(epics.repository, repository));
+    return started.map(({ title }) => title);
   }
 
   page(): Page {

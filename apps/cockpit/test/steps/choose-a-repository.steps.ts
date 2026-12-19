@@ -93,3 +93,30 @@ Then(
     expect(await page.getByText(TITLES[gone] ?? "").count()).toBe(0);
   },
 );
+
+Given(
+  "I see the plan of {string}, and the NoVibe app is then removed from it",
+  async function (this: CockpitWorld, repository: string) {
+    await choose(this, repository);
+    this.installed(["acme/shop", "acme/warehouse"].filter((each) => each !== repository));
+  },
+);
+
+When(
+  "I start the epic {string} on the page still open",
+  async function (this: CockpitWorld, title: string) {
+    const page = this.page();
+    await page.getByRole("textbox", { name: "Epic title" }).fill(title);
+    await page.getByRole("button", { name: "Start epic" }).click();
+  },
+);
+
+Then(
+  "I am told {string} can no longer be read, and {string} has no epic {string}",
+  async function (this: CockpitWorld, gone: string, other: string, title: string) {
+    const told = this.page().getByRole("alert");
+    await told.waitFor();
+    expect(await told.textContent()).toContain(`${gone} can no longer be read`);
+    expect(await this.epicsOf(other)).not.toContain(title);
+  },
+);

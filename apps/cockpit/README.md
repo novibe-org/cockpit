@@ -14,7 +14,8 @@ never reaches the browser, and a session ends when the token expires, eight hour
 read of GitHub uses the token of the person asking, so GitHub decides what they may see; the
 repositories are those the person's installations of the NoVibe app grant them, every page of
 them. With more than one, a menu in the bar chooses which is shown; the Worker shows the one asked
-for only if it is among them, and the first otherwise. The browser remembers the repository last
+for only if it is among them, and the first otherwise, but refuses a change to the plan of one no
+longer among them rather than make it to another. The browser remembers the repository last
 shown in `localStorage` and asks for it next time. Without one they
 are asked to install the app and choose its repositories.
 

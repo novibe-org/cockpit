@@ -78,7 +78,8 @@ function usePlanned(branch: string | undefined, repository: string | undefined) 
         }
         if (!response.ok) throw new Error(`features answered ${response.status}`);
         if (!shown) return;
-        remember((answered as Planned).repository);
+        shownRepository.current = (answered as Planned).repository;
+        remember(shownRepository.current);
         setAnswer(answered as Planned);
       })
       .catch(() => {
@@ -90,10 +91,12 @@ function usePlanned(branch: string | undefined, repository: string | undefined) 
   }, [branch, repository]);
 
   const lastChange = useRef<Promise<boolean>>(Promise.resolve(true));
+  const shownRepository = useRef<string>(undefined);
 
   const send = async (change: Change): Promise<boolean> => {
     try {
-      const asked = repository ? `?${new URLSearchParams({ repository })}` : "";
+      const shown = shownRepository.current;
+      const asked = shown ? `?${new URLSearchParams({ repository: shown })}` : "";
       const response = await fetch(`/api/plan${asked}`, {
         method: "POST",
         headers: { "content-type": "application/json" },
