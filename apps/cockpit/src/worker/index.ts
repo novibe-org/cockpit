@@ -1,9 +1,10 @@
 import { OAuthProvider } from "@cloudflare/workers-oauth-provider";
 import type { Branches, Feature, Run } from "../feature";
 import { ChangeSchema, type Planned } from "../plan";
-import { agentSignedIn, authorizing, lastingAsItsToken, roadmapServer } from "./agents";
 import type { Env } from "./env";
 import { branchesOf, featureFilesAt, latestTestRun } from "./github";
+import { agentSignedIn, authorizing, lastingAsItsToken } from "./mcp/authorization";
+import { roadmapServer } from "./mcp/server";
 import { parsed } from "./parse";
 import { changed, goneFrom, planOf } from "./plan";
 import { type Reading, readerWith, signedOut } from "./reading";
