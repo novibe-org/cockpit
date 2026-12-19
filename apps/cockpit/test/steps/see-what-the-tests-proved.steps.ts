@@ -1,4 +1,5 @@
 import { Given, Then, When } from "@cucumber/cucumber";
+import { expect } from "expect";
 import { epicHolding, epicOn } from "./plan";
 import type { Verdict } from "./run";
 import type { CockpitWorld } from "./world";
@@ -227,6 +228,14 @@ Then("I see its results, said to be from an earlier commit", async function (thi
   await this.page().getByText("for an earlier commit").waitFor();
 });
 
-Then("I am told the default branch has no test run yet", async function (this: CockpitWorld) {
-  await this.page().getByText("The default branch has no test run yet").waitFor();
-});
+Then(
+  "I am told the default branch has no test run yet, and where to read how to set one up",
+  async function (this: CockpitWorld) {
+    const page = this.page();
+    await page.getByText("The default branch has no test run yet").waitFor();
+    const how = page.getByRole("link", { name: "Set up test results" });
+    expect(await how.getAttribute("href")).toBe(
+      "https://github.com/novibe-org/cockpit#-connect-a-repository",
+    );
+  },
+);
