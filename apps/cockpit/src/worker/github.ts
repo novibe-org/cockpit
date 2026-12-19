@@ -83,16 +83,41 @@ async function asUser(api: string, token: string, route: string): Promise<unknow
   return response.json();
 }
 
-export async function repositoryOf(api: string, token: string): Promise<string | undefined> {
-  const { installations } = InstallationsSchema.parse(
-    await asUser(api, token, "/user/installations"),
-  );
-  for (const { id } of installations) {
-    const route = `/user/installations/${id}/repositories`;
-    const { repositories } = RepositoriesSchema.parse(await asUser(api, token, route));
-    if (repositories[0]) return repositories[0].full_name;
+const A_PAGE = 100;
+
+async function pagesOf<T>(
+  api: string,
+  token: string,
+  route: string,
+  listed: (answer: unknown) => T[],
+): Promise<T[]> {
+  const all: T[] = [];
+  for (let page = 1; ; page++) {
+    const asked = new URLSearchParams({ per_page: String(A_PAGE), page: String(page) });
+    const items = listed(await asUser(api, token, `${route}?${asked}`));
+    all.push(...items);
+    if (items.length < A_PAGE) return all;
   }
-  return undefined;
+}
+
+export async function repositoriesOf(api: string, token: string): Promise<string[]> {
+  const installations = await pagesOf(
+    api,
+    token,
+    "/user/installations",
+    (answer) => InstallationsSchema.parse(answer).installations,
+  );
+  const repositories = await Promise.all(
+    installations.map(({ id }) =>
+      pagesOf(
+        api,
+        token,
+        `/user/installations/${id}/repositories`,
+        (answer) => RepositoriesSchema.parse(answer).repositories,
+      ),
+    ),
+  );
+  return [...new Set(repositories.flat().map(({ full_name }) => full_name))];
 }
 
 async function fromGitHub(

@@ -12,6 +12,7 @@ import {
   setWorldConstructor,
   World,
 } from "@cucumber/cucumber";
+import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 import { type Browser, type BrowserContext, type Cookie, chromium, type Page } from "playwright";
 import { createTestHarness, type TestHarness } from "wrangler";
@@ -25,7 +26,7 @@ const COCKPIT_DIR = join(import.meta.dirname, "..", "..");
 const GENERATED = join(COCKPIT_DIR, "test", "fixture", "generated");
 export const REPOSITORY = "acme/shop";
 const REPOSITORY_ID = 1;
-const ROUTES = `/repos/${REPOSITORY}/`;
+const ROUTE = /^\/repos\/([^/]+\/[^/]+)\/(.+)$/;
 const TOKEN = "user-access-token-of-the-driver";
 const APP_SLUG = "novibe";
 const CLIENT_ID = "Iv23novibetest";
@@ -52,7 +53,7 @@ type TestRun = {
   verdicts: Map<string, Verdict>;
 };
 
-const branches = new Map<string, Branch>();
+const repositories = new Map<string, Map<string, Branch>>();
 const latestRuns = new Map<string, TestRun>();
 let runs = 0;
 let defaultBranch = MAIN;
@@ -64,7 +65,14 @@ let cockpit: TestHarness;
 let cockpitUrl: URL;
 let browser: Browser;
 
-function branchNamed(name: string): Branch {
+function branchesIn(repository: string): Map<string, Branch> {
+  const branches = repositories.get(repository) ?? new Map<string, Branch>();
+  repositories.set(repository, branches);
+  return branches;
+}
+
+function branchNamed(name: string, repository = REPOSITORY): Branch {
+  const branches = branchesIn(repository);
   const branch = branches.get(name) ?? {
     files: new Map([["README.md", "# shop\n"]]),
     changed: new Date(),
@@ -73,8 +81,8 @@ function branchNamed(name: string): Branch {
   return branch;
 }
 
-const headOf = (name: string) =>
-  sha1(`${name} changed at ${branchNamed(name).changed.toISOString()}`);
+const headOf = (name: string, repository = REPOSITORY) =>
+  sha1(`${repository} ${name} changed at ${branchNamed(name, repository).changed.toISOString()}`);
 
 function directoriesOf(paths: string[]): string[] {
   const directories = new Set<string>();
@@ -146,8 +154,8 @@ function answerAsGraphQL(request: IncomingMessage, response: ServerResponse) {
       query?: string;
       variables?: Record<string, unknown>;
     };
-    const [owner, name] = REPOSITORY.split("/");
-    if (!BRANCHES_ASKED.test(query) || variables.owner !== owner || variables.name !== name) {
+    const branches = repositories.get(`${variables.owner}/${variables.name}`);
+    if (!BRANCHES_ASKED.test(query) || !branches) {
       answerJson(response, {
         data: null,
         errors: [{ message: "not a query the stand-in answers" }],
@@ -225,8 +233,11 @@ function answerAsGitHub(request: IncomingMessage, response: ServerResponse) {
     answerJson(response, { total_count: repositories.length, repositories });
     return;
   }
-  const route = url.pathname.startsWith(ROUTES) ? url.pathname.slice(ROUTES.length) : "";
-  const heads = [...branches.keys()].map((name) => ({ name, sha: headOf(name) }));
+  const [, repository = "", route = ""] = ROUTE.exec(url.pathname) ?? [];
+  const heads = [...branchesIn(repository).keys()].map((name) => ({
+    name,
+    sha: headOf(name, repository),
+  }));
   const [, ref = ""] = /^commits\/(.+)$/.exec(route) ?? [];
   const named = heads.find(({ name }) => name === decodeURIComponent(ref));
   if (named) {
@@ -236,7 +247,7 @@ function answerAsGitHub(request: IncomingMessage, response: ServerResponse) {
   const [, commit] = /^git\/trees\/([0-9a-f]{40})$/.exec(route) ?? [];
   const head = heads.find(({ sha }) => sha === commit);
   if (head) {
-    const { files } = branchNamed(head.name);
+    const { files } = branchNamed(head.name, repository);
     const tree = [
       ...directoriesOf([...files.keys()]).map((path) => ({
         path,
@@ -249,7 +260,7 @@ function answerAsGitHub(request: IncomingMessage, response: ServerResponse) {
     return;
   }
   if (route === `actions/workflows/${WORKFLOW}/runs`) {
-    const workflow_runs = runsAsked(url.searchParams);
+    const workflow_runs = repository === REPOSITORY ? runsAsked(url.searchParams) : [];
     answerJson(response, { total_count: workflow_runs.length, workflow_runs });
     return;
   }
@@ -269,7 +280,7 @@ function answerAsGitHub(request: IncomingMessage, response: ServerResponse) {
     return;
   }
   const [, sha] = /^git\/blobs\/([0-9a-f]{40})$/.exec(route) ?? [];
-  const content = [...branches.values()]
+  const content = [...branchesIn(repository).values()]
     .flatMap(({ files }) => [...files.values()])
     .find((text) => blobShaOf(text) === sha);
   if (content === undefined) {
@@ -357,6 +368,12 @@ export class CockpitWorld extends World {
     this.branchHolds(defaultBranch, path, text);
   }
 
+  holdsIn(repository: string, path: string, text: string) {
+    const branch = branchNamed(defaultBranch, repository);
+    branch.changed = new Date(0);
+    branch.files.set(path, text);
+  }
+
   branchHolds(branch: string, path: string, text: string) {
     branchNamed(branch).files.set(path, text);
   }
@@ -366,7 +383,7 @@ export class CockpitWorld extends World {
   }
 
   defaultBranchIs(name: string) {
-    branches.delete(defaultBranch);
+    branchesIn(REPOSITORY).delete(defaultBranch);
     defaultBranch = name;
     branchNamed(name).changed = new Date(0);
   }
@@ -420,6 +437,15 @@ export class CockpitWorld extends World {
     return this.plan;
   }
 
+  async epicsOf(repository: string): Promise<string[]> {
+    const { PLAN } = await cockpit.getWorker<{ PLAN: D1Database }>().getEnv();
+    const started = await drizzle(PLAN)
+      .select({ title: epics.title })
+      .from(epics)
+      .where(eq(epics.repository, repository));
+    return started.map(({ title }) => title);
+  }
+
   page(): Page {
     if (!this.current) throw new Error("the cockpit is not open yet");
     return this.current;
@@ -431,6 +457,12 @@ export class CockpitWorld extends World {
     await this.page().getByRole("link", { name: "Sign in with GitHub" }).click();
     await this.page().waitForURL(new URL("/", cockpitUrl).toString());
     this.signedIn = true;
+  }
+
+  async openAgain() {
+    await this.current?.close();
+    this.current = await this.context?.newPage();
+    await this.page().goto(new URL("/", cockpitUrl).toString());
   }
 
   async signOut() {
@@ -485,7 +517,7 @@ export class CockpitWorld extends World {
 setWorldConstructor(CockpitWorld);
 
 Before(async () => {
-  branches.clear();
+  repositories.clear();
   defaultBranch = MAIN;
   installedOn = [REPOSITORY];
   branchNamed(defaultBranch).changed = new Date(0);

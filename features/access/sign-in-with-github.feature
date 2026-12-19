@@ -25,12 +25,6 @@ Feature: Signing in with GitHub
     When I sign in with GitHub
     Then I see nothing of "acme/payroll"
 
-  @backlog
-  Scenario: With the app on several repositories I can read, I choose which one to see
-    Given the NoVibe app is installed on "acme/shop" and "acme/warehouse", both of which I can read
-    When I sign in with GitHub
-    Then I can choose between "acme/shop" and "acme/warehouse"
-
   Scenario: Signing out leaves only a way to sign in
     Given I am signed in and see the features of "acme/shop"
     When I sign out
