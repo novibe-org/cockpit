@@ -73,6 +73,7 @@ export const BranchesSchema = z.object({ default: z.string(), others: z.array(z.
 
 export const FeaturesSchema = z.object({
   repository: z.string(),
+  repositories: z.array(z.string()),
   branch: z.string(),
   branches: BranchesSchema,
   features: z.array(FeatureSchema),

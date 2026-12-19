@@ -125,7 +125,7 @@ When(
       hold = resolve;
     });
     await page.route(
-      "**/api/plan",
+      "**/api/plan*",
       async (route) => {
         hold();
         await released;

@@ -18,9 +18,11 @@ const segmentsOf = (path: string) => path.split("/").map(encodeURIComponent).joi
 export const onGitHub = (repository: string, branch: string, path: string) =>
   `https://github.com/${repository}/blob/${segmentsOf(branch)}/${segmentsOf(path)}`;
 
-export function go(event: MouseEvent<HTMLAnchorElement>, to: string) {
-  if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey) return;
-  event.preventDefault();
+export function go(event: MouseEvent<HTMLAnchorElement> | undefined, to: string) {
+  if (event) {
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey) return;
+    event.preventDefault();
+  }
   window.history.pushState(null, "", to);
   window.dispatchEvent(new PopStateEvent("popstate"));
 }

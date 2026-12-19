@@ -7,40 +7,42 @@ import {
   featureFilesAt,
   latestTestRun,
   type Reader,
-  repositoryOf,
+  repositoriesOf,
   SignedOut,
 } from "./github";
 import { parsed } from "./parse";
 import { changed, goneFrom, planOf } from "./plan";
 import { signedIn, signingIn, tokenOf } from "./session";
 
-type Reading = { reader: Reader } | { answer: Response };
+type Reading = { reader: Reader; repositories: string[] } | { answer: Response };
 
 async function readerFor(request: Request, env: Env): Promise<Reading> {
   const signedOut = { answer: Response.json({ error: "not signed in" }, { status: 401 }) };
   const token = await tokenOf(request, env);
   if (!token) return signedOut;
-  let repository: string | undefined;
+  let repositories: string[];
   try {
-    repository = await repositoryOf(env.GITHUB_API_URL, token);
+    repositories = await repositoriesOf(env.GITHUB_API_URL, token);
   } catch (failure) {
     if (failure instanceof SignedOut) return signedOut;
     console.error(failure);
     return { answer: Response.json({ error: "could not ask GitHub" }, { status: 502 }) };
   }
+  const asked = new URL(request.url).searchParams.get("repository");
+  const repository = repositories.find((each) => each === asked) ?? repositories[0];
   if (!repository) {
     const install = new URL(`/apps/${env.GITHUB_APP_SLUG}/installations/new`, env.GITHUB_URL);
     const answer = { install: install.toString() } satisfies ToInstall;
     return { answer: Response.json(answer, { status: 404 }) };
   }
   const api = env.GITHUB_API_URL;
-  return { reader: { api, token, repository, workflow: env.WORKFLOW } };
+  return { reader: { api, token, repository, workflow: env.WORKFLOW }, repositories };
 }
 
 async function withThePlan(request: Request, env: Env): Promise<Response> {
   const reading = await readerFor(request, env);
   if ("answer" in reading) return reading.answer;
-  const { reader } = reading;
+  const { reader, repositories } = reading;
   const asked = new URL(request.url).searchParams;
   let branch: string;
   let branches: Branches;
@@ -66,6 +68,7 @@ async function withThePlan(request: Request, env: Env): Promise<Response> {
   const plan = await planOf(env.PLAN, reader.repository);
   return Response.json({
     repository: reader.repository,
+    repositories,
     branch,
     branches,
     features,

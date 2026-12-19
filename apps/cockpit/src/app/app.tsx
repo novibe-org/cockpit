@@ -13,10 +13,11 @@ import classes from "./app.module.css";
 import { BranchMenu } from "./branches";
 import { useDragging } from "./dragging";
 import { EpicOf, Epics } from "./epics";
-import { type Address, BranchInAddress, Link, onGitHub } from "./link";
+import { type Address, addressOf, BranchInAddress, go, Link, onGitHub } from "./link";
 import { FeatureList } from "./list";
 import { Passed } from "./progress";
 import { AsWritten } from "./reading";
+import { RepositoryMenu } from "./repositories";
 import { agoFrom, counted, duplicateIdsIn, keyOf, scenariosIn } from "./shown";
 
 const NARROW = "(max-width: 900px)";
@@ -38,14 +39,32 @@ function useAddress(): Address {
 
 type Unread = "failed" | "signed out" | ToInstall;
 
-function usePlanned(branch: string | undefined) {
+const CHOSEN = "cockpit.repository";
+
+function remembered(): string | undefined {
+  try {
+    return localStorage.getItem(CHOSEN) ?? undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function remember(repository: string) {
+  try {
+    localStorage.setItem(CHOSEN, repository);
+  } catch {}
+}
+
+function usePlanned(branch: string | undefined, repository: string | undefined) {
   const [answer, setAnswer] = useState<Planned | Unread>();
   const [refused, setRefused] = useState<string>();
   useEffect(() => {
     let shown = true;
     setAnswer(undefined);
     setRefused(undefined);
-    fetch(branch ? `/api/features?${new URLSearchParams({ branch })}` : "/api/features")
+    fetch(
+      `/api/features?${new URLSearchParams({ ...(branch && { branch }), ...(repository && { repository }) })}`,
+    )
       .then(async (response) => {
         if (response.status === 401) {
           if (shown) setAnswer("signed out");
@@ -58,7 +77,9 @@ function usePlanned(branch: string | undefined) {
           return;
         }
         if (!response.ok) throw new Error(`features answered ${response.status}`);
-        if (shown) setAnswer(answered as Planned);
+        if (!shown) return;
+        remember((answered as Planned).repository);
+        setAnswer(answered as Planned);
       })
       .catch(() => {
         if (shown) setAnswer("failed");
@@ -66,13 +87,14 @@ function usePlanned(branch: string | undefined) {
     return () => {
       shown = false;
     };
-  }, [branch]);
+  }, [branch, repository]);
 
   const lastChange = useRef<Promise<boolean>>(Promise.resolve(true));
 
   const send = async (change: Change): Promise<boolean> => {
     try {
-      const response = await fetch("/api/plan", {
+      const asked = repository ? `?${new URLSearchParams({ repository })}` : "";
+      const response = await fetch(`/api/plan${asked}`, {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify(change),
@@ -133,7 +155,12 @@ function Notice({ children }: { children: ReactNode }) {
 
 export function App() {
   const { branch, feature: reading } = useAddress();
-  const { answer, refused, change } = usePlanned(branch);
+  const [repository, setRepository] = useState(remembered);
+  const { answer, refused, change } = usePlanned(branch, repository);
+  const choose = (chosen: string) => {
+    setRepository(chosen);
+    go(undefined, addressOf({}));
+  };
   const pane = useRef<HTMLElement>(null);
   const read = answer && typeof answer === "object" && "features" in answer ? answer : undefined;
   const listed = read?.features ?? [];
@@ -167,7 +194,13 @@ export function App() {
             <span className={classes.wordmark}>cockpit</span>
           </Link>
         </Title>
-        {read && <span className={classes.repository}>{read.repository}</span>}
+        {read && (
+          <RepositoryMenu
+            repositories={read.repositories}
+            shown={read.repository}
+            choose={choose}
+          />
+        )}
         {read && <BranchMenu branches={read.branches} shown={read.branch} />}
         {listed.length > 0 && <span className={classes.totals}>{totalsOf(listed)}</span>}
         <Passed
