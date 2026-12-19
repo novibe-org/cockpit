@@ -6,6 +6,7 @@ import { type Results, resultsInArtifact } from "./results";
 const RESULTS_ARTIFACT = "test-results";
 const NEVER_CHANGES = "max-age=31536000, immutable";
 const RUNS_A_PAGE = 10;
+const BLOBS_A_QUERY = 100;
 
 const BRANCHES = `query Branches($owner: String!, $name: String!, $after: String) {
   repository(owner: $owner, name: $name) {
@@ -32,6 +33,14 @@ const BranchesPageSchema = z.object({
     }),
   }),
 });
+
+const BlobsSchema = z.object({
+  data: z.object({
+    repository: z.record(z.string(), z.object({ text: z.string() })),
+  }),
+});
+
+const FeatureFilesSchema = z.array(z.object({ path: z.string(), text: z.string() }));
 
 const TreeSchema = z.object({
   truncated: z.boolean(),
@@ -143,15 +152,22 @@ async function askedOfGitHub(reader: Reader, query: string, variables: object): 
   return response.json();
 }
 
-async function neverChanging(reader: Reader, route: string, accept?: string): Promise<Response> {
+async function neverChanging(
+  reader: Reader,
+  route: string,
+  fetched: () => Promise<BodyInit>,
+): Promise<Response> {
   const key = urlOf(reader, route);
   const cache = await caches.open("github");
   const cached = await cache.match(key);
   if (cached) return cached;
-  const body = await (await fromGitHub(reader, route, accept)).arrayBuffer();
+  const body = await new Response(await fetched()).arrayBuffer();
   await cache.put(key, new Response(body, { headers: { "cache-control": NEVER_CHANGES } }));
   return new Response(body);
 }
+
+const fromGitHubOnce = (reader: Reader, route: string, accept?: string) =>
+  neverChanging(reader, route, async () => (await fromGitHub(reader, route, accept)).body ?? "");
 
 export async function branchesOf(reader: Reader): Promise<Branches> {
   const [owner, name] = reader.repository.split("/");
@@ -178,21 +194,40 @@ export async function commitOf(reader: Reader, branch: string): Promise<string> 
   return ShaSchema.parse(await answer.text());
 }
 
-export async function featureFilesAt(reader: Reader, commit: string) {
+async function blobsOf(reader: Reader, shas: string[]): Promise<string[]> {
+  const [owner, name] = reader.repository.split("/");
+  const asked = shas.map((sha, at) => `f${at}: object(oid: "${sha}") { ... on Blob { text } }`);
+  const query = `query Blobs($owner: String!, $name: String!) {
+  repository(owner: $owner, name: $name) { ${asked.join(" ")} }
+}`;
+  const { repository } = BlobsSchema.parse(
+    await askedOfGitHub(reader, query, { owner, name }),
+  ).data;
+  return shas.map((sha, at) => {
+    const blob = repository[`f${at}`];
+    if (!blob) throw new Error(`GitHub gave no text for the blob ${sha}`);
+    return blob.text;
+  });
+}
+
+async function featureFilesListedAt(reader: Reader, commit: string): Promise<string> {
   const listing = await fromGitHub(reader, `git/trees/${commit}?recursive=1`);
   const { truncated, tree } = TreeSchema.parse(await listing.json());
   if (truncated) throw new Error(`GitHub truncated the tree of ${commit}`);
   const files = tree.filter(({ type, path }) => type === "blob" && FEATURE_PATH.test(path));
-  return Promise.all(
-    files.map(async ({ path, sha }) => {
-      const blob = await neverChanging(
-        reader,
-        `git/blobs/${sha}`,
-        "application/vnd.github.raw+json",
-      );
-      return { path, text: await blob.text() };
-    }),
+  const texts: string[] = [];
+  for (let from = 0; from < files.length; from += BLOBS_A_QUERY) {
+    const shas = files.slice(from, from + BLOBS_A_QUERY).map(({ sha }) => sha);
+    texts.push(...(await blobsOf(reader, shas)));
+  }
+  return JSON.stringify(files.map(({ path }, at) => ({ path, text: texts[at] ?? "" })));
+}
+
+export async function featureFilesAt(reader: Reader, commit: string) {
+  const files = await neverChanging(reader, `feature-files/${commit}`, () =>
+    featureFilesListedAt(reader, commit),
   );
+  return FeatureFilesSchema.parse(await files.json());
 }
 
 export async function latestTestRun(
@@ -224,7 +259,7 @@ export async function latestTestRun(
   const { artifacts } = ArtifactsSchema.parse(await listed.json());
   const artifact = artifacts.find(({ expired }) => !expired);
   if (!artifact) return undefined;
-  const zip = await neverChanging(reader, `actions/artifacts/${artifact.id}/zip`);
+  const zip = await fromGitHubOnce(reader, `actions/artifacts/${artifact.id}/zip`);
   const results = resultsInArtifact(await zip.arrayBuffer());
   return results && { commit: run.head_sha, finished: run.updated_at, results };
 }
