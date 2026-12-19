@@ -333,3 +333,22 @@ Then("I see {string} marked as backlog", async function (this: CockpitWorld, sce
     await page.getByRole("region", { name: OTHER_SCENARIO }).getByText("backlog").count(),
   ).toBe(0);
 });
+
+Given(
+  "the default branch holds the feature {string}, and GitHub takes 2 seconds to answer",
+  function (this: CockpitWorld, title: string) {
+    this.holds(`features/payments/${slug(title)}.feature`, featureFile({ title }));
+    this.answersSlowly(2000);
+  },
+);
+
+Then(
+  "I am told the cockpit is reading the default branch, until {string} shows",
+  async function (this: CockpitWorld, title: string) {
+    const page = this.page();
+    const reading = page.getByText("Reading the default branch");
+    await reading.waitFor();
+    await page.getByText(title).first().waitFor();
+    expect(await reading.count()).toBe(0);
+  },
+);

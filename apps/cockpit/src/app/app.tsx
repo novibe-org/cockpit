@@ -1,4 +1,4 @@
-import { Anchor, Button, Title } from "@mantine/core";
+import { Anchor, Button, Loader, Title } from "@mantine/core";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import type { Feature, Readable } from "../feature";
 import {
@@ -271,6 +271,14 @@ export function App() {
               text="Install the NoVibe app and choose the repositories it may read."
               action={{ href: answer.install, label: "Install the NoVibe app" }}
             />
+          </div>
+        )}
+        {answer === undefined && (
+          <div className={classes.column}>
+            <div className={cx(classes.panel, classes.reading)}>
+              <Loader size="sm" />
+              <span>Reading {branch ?? "the default branch"}…</span>
+            </div>
           </div>
         )}
         {answer === "failed" && (
