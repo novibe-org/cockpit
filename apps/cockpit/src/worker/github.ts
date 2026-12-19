@@ -36,7 +36,7 @@ const BranchesPageSchema = z.object({
 
 const BlobsSchema = z.object({
   data: z.object({
-    repository: z.record(z.string(), z.object({ text: z.string() })),
+    repository: z.record(z.string(), z.object({ text: z.string().nullable() })),
   }),
 });
 
@@ -206,7 +206,7 @@ async function blobsOf(reader: Reader, shas: string[]): Promise<string[]> {
   return shas.map((sha, at) => {
     const blob = repository[`f${at}`];
     if (!blob) throw new Error(`GitHub gave no text for the blob ${sha}`);
-    return blob.text;
+    return blob.text ?? "";
   });
 }
 

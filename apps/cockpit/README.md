@@ -42,7 +42,7 @@ branches. The feature files of a commit, fetched in
 one GraphQL query of their blobs (a hundred a query), and a results artifact, fetched by its id,
 never change, so they go through the Cache API, the files under the commit;
 under `wrangler dev` it keeps them in `apps/cockpit/.wrangler/state` between runs. The branches, the
-shown branch's commit, its file list and its latest finished run are asked of GitHub on every open.
+shown branch's commit and its latest finished run are asked of GitHub on every open.
 
 The plan — the epics and the features picked into them, each in the order the driver puts them —
 is kept in a D1 database, under the repository the Worker reads, so it outlives a restart and is
