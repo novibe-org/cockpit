@@ -59,6 +59,7 @@ const latestRuns = new Map<string, TestRun>();
 let runs = 0;
 let defaultBranch = MAIN;
 let installedOn: string[] = [];
+let slowBy = 0;
 let github: Server;
 let storage: Server;
 let storagePort: number;
@@ -153,7 +154,8 @@ function answerAsGraphQL(request: IncomingMessage, response: ServerResponse) {
   request.on("data", (chunk: string) => {
     asked += chunk;
   });
-  request.on("end", () => {
+  request.on("end", async () => {
+    await new Promise((later) => setTimeout(later, slowBy));
     const { query = "", variables = {} } = JSON.parse(asked) as {
       query?: string;
       variables?: Record<string, unknown>;
@@ -182,7 +184,10 @@ function answerAsGraphQL(request: IncomingMessage, response: ServerResponse) {
       .sort(([one], [other]) => one.localeCompare(other))
       .map(([branch, { changed }]) => ({
         name: branch,
-        target: { committedDate: changed.toISOString() },
+        target: {
+          oid: headOf(branch, `${variables.owner}/${variables.name}`),
+          committedDate: changed.toISOString(),
+        },
       }));
     const pageInfo = { hasNextPage: false, endCursor: null };
     const defaultBranchRef = { name: defaultBranch };
@@ -254,12 +259,6 @@ function answerAsGitHub(request: IncomingMessage, response: ServerResponse) {
     name,
     sha: headOf(name, repository),
   }));
-  const [, ref = ""] = /^commits\/(.+)$/.exec(route) ?? [];
-  const named = heads.find(({ name }) => name === decodeURIComponent(ref));
-  if (named) {
-    response.writeHead(200, { "content-type": "application/vnd.github.sha" }).end(named.sha);
-    return;
-  }
   const [, commit] = /^git\/trees\/([0-9a-f]{40})$/.exec(route) ?? [];
   const head = heads.find(({ sha }) => sha === commit);
   if (head) {
@@ -366,6 +365,10 @@ export class CockpitWorld extends World {
   private signedIn = false;
   private context: BrowserContext | undefined;
   private current: Page | undefined;
+
+  answersSlowly(milliseconds: number) {
+    slowBy = milliseconds;
+  }
 
   installed(repositories: string[]) {
     installedOn = repositories;
@@ -532,6 +535,7 @@ Before(async () => {
   repositories.clear();
   defaultBranch = MAIN;
   installedOn = [REPOSITORY];
+  slowBy = 0;
   branchNamed(defaultBranch).changed = new Date(0);
   latestRuns.clear();
   const { PLAN } = await cockpit.getWorker<{ PLAN: D1Database }>().getEnv();

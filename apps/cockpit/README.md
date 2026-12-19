@@ -36,13 +36,14 @@ head is in this repository. It downloads that run's artifact and marks each scen
 failed or not run; each feature and each epic shows how many of its scenarios passed. Results from
 a run for another commit than the one shown are said to be from an earlier commit.
 
-The repository's default branch and all its branches, each with the date of its head commit, come
+The repository's default branch and all its branches, each with its head commit and that commit's date, come
 from a single query to GitHub's GraphQL API, paged only when a repository has more than 100
 branches. The feature files of a commit, fetched in
 one GraphQL query of their blobs (a hundred a query), and a results artifact, fetched by its id,
 never change, so they go through the Cache API, the files under the commit;
-under `wrangler dev` it keeps them in `apps/cockpit/.wrangler/state` between runs. The branches, the
-shown branch's commit and its latest finished run are asked of GitHub on every open.
+under `wrangler dev` it keeps them in `apps/cockpit/.wrangler/state` between runs. The branches, with
+their head commits, and the shown branch's latest finished run are asked of GitHub on every open;
+while the app waits for them it says it is reading the branch.
 
 The plan — the epics and the features picked into them, each in the order the driver puts them —
 is kept in a D1 database, under the repository the Worker reads, so it outlives a restart and is

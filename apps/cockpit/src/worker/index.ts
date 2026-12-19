@@ -3,7 +3,6 @@ import { ChangeSchema, type Planned, type ToInstall } from "../plan";
 import type { Env } from "./env";
 import {
   branchesOf,
-  commitOf,
   featureFilesAt,
   latestTestRun,
   type Reader,
@@ -58,12 +57,11 @@ async function withThePlan(request: Request, env: Env): Promise<Response> {
   let features: Feature[];
   let run: Run | null;
   try {
-    branches = await branchesOf(reader);
+    let heads: Map<string, string>;
+    ({ branches, heads } = await branchesOf(reader));
     branch = asked.get("branch") || branches.default;
-    if (branch !== branches.default && !branches.others.includes(branch)) {
-      return Response.json({ error: "there is no such branch" }, { status: 404 });
-    }
-    const commit = await commitOf(reader, branch);
+    const commit = heads.get(branch);
+    if (!commit) return Response.json({ error: "there is no such branch" }, { status: 404 });
     const [files, tested] = await Promise.all([
       featureFilesAt(reader, commit),
       latestTestRun(reader, branch, branches),

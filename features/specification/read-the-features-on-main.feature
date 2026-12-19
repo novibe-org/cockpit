@@ -9,6 +9,11 @@ Feature: Reading the features on the default branch
     When I open the cockpit
     Then I see "Paying with a saved card" listed with "pay-with-a-saved-card" and "payments"
 
+  Scenario: While GitHub is slow to answer, the cockpit says it is reading
+    Given the default branch holds the feature "Paying with a saved card", and GitHub takes 2 seconds to answer
+    When I open the cockpit
+    Then I am told the cockpit is reading the default branch, until "Paying with a saved card" shows
+
   Scenario: Features are listed by domain, then by title, both alphabetically
     Given the default branch holds "Refunding a payment" in "payments", "Earning points" in "rewards" and "Paying with a saved card" in "payments"
     When I open the cockpit

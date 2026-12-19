@@ -13,7 +13,7 @@ const BRANCHES = `query Branches($owner: String!, $name: String!, $after: String
     defaultBranchRef { name }
     refs(refPrefix: "refs/heads/", first: 100, after: $after) {
       pageInfo { hasNextPage endCursor }
-      nodes { name target { ... on Commit { committedDate } } }
+      nodes { name target { ... on Commit { oid committedDate } } }
     }
   }
 }`;
@@ -27,7 +27,10 @@ const BranchesPageSchema = z.object({
       refs: z.object({
         pageInfo: z.object({ hasNextPage: z.boolean(), endCursor: z.string().nullable() }),
         nodes: z.array(
-          z.object({ name: z.string(), target: z.object({ committedDate: z.string() }) }),
+          z.object({
+            name: z.string(),
+            target: z.object({ oid: ShaSchema, committedDate: z.string() }),
+          }),
         ),
       }),
     }),
@@ -169,9 +172,11 @@ async function neverChanging(
 const fromGitHubOnce = (reader: Reader, route: string, accept?: string) =>
   neverChanging(reader, route, async () => (await fromGitHub(reader, route, accept)).body ?? "");
 
-export async function branchesOf(reader: Reader): Promise<Branches> {
+export async function branchesOf(
+  reader: Reader,
+): Promise<{ branches: Branches; heads: Map<string, string> }> {
   const [owner, name] = reader.repository.split("/");
-  const listed: { name: string; changed: number }[] = [];
+  const listed: { name: string; head: string; changed: number }[] = [];
   let byDefault = "";
   let after: string | null = null;
   do {
@@ -179,19 +184,16 @@ export async function branchesOf(reader: Reader): Promise<Branches> {
     const { defaultBranchRef, refs } = BranchesPageSchema.parse(answer).data.repository;
     byDefault = defaultBranchRef.name;
     for (const { name, target } of refs.nodes) {
-      listed.push({ name, changed: Date.parse(target.committedDate) });
+      listed.push({ name, head: target.oid, changed: Date.parse(target.committedDate) });
     }
     after = refs.pageInfo.hasNextPage ? refs.pageInfo.endCursor : null;
   } while (after);
   const others = listed.filter(({ name }) => name !== byDefault);
   others.sort((one, other) => other.changed - one.changed);
-  return { default: byDefault, others: others.map(({ name }) => name) };
-}
-
-export async function commitOf(reader: Reader, branch: string): Promise<string> {
-  const route = `commits/${encodeURIComponent(branch)}`;
-  const answer = await fromGitHub(reader, route, "application/vnd.github.sha");
-  return ShaSchema.parse(await answer.text());
+  return {
+    branches: { default: byDefault, others: others.map(({ name }) => name) },
+    heads: new Map(listed.map(({ name, head }) => [name, head])),
+  };
 }
 
 async function blobsOf(reader: Reader, shas: string[]): Promise<string[]> {
