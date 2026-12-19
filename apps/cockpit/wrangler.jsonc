@@ -21,7 +21,7 @@
   ],
   "kv_namespaces": [
     { "binding": "SESSIONS", "id": "11793e61fdaa41a2a555ce39d74f9977" },
-    { "binding": "OAUTH_KV" }
+    { "binding": "OAUTH_KV", "id": "35ff9b8a1434404d9320d44885f7e988" }
   ],
   "vars": {
     "GITHUB_URL": "https://github.com",
