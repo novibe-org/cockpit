@@ -10,10 +10,13 @@ Only people signed in with GitHub see anything. Signing in runs the NoVibe app's
 the Worker sends the person to GitHub with a random state, kept in a cookie, checks it on the way
 back, exchanges the code for the person's user access token and keeps that token in the `SESSIONS`
 KV namespace under a random session id, which the browser holds in an `HttpOnly` cookie. The token
-never reaches the browser, and a session ends when the token expires, eight hours at most. Every
+never reaches the browser, and a session ends when the token expires, eight hours at most, or when
+the person signs out, which deletes it from `SESSIONS` so an earlier copy of the cookie reads nothing. Every
 read of GitHub uses the token of the person asking, so GitHub decides what they may see; the
 repository shown is the first one an installation of the NoVibe app grants them. Without one they
-are asked to install the app and choose its repositories.
+are asked to install the app and choose its repositories. What the cockpit keeps, for how long and
+with whom is in the privacy notice, `public/privacy.html`, served at `/privacy` and linked from the
+sign-in and the footer; a change to what it keeps changes that notice too.
 
 The branch chooser next to the cockpit's name lists the default branch first, set apart, then every
 other branch, the most recently changed first by the date of its head commit. The branch shown is
