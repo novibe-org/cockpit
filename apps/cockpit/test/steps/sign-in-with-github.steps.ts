@@ -60,12 +60,50 @@ Then(
   },
 );
 
+Given(
+  "I am signed in and see the features of {string}",
+  async function (this: CockpitWorld, repository: string) {
+    this.installed([repository]);
+    holdsAFeature(this);
+    await this.signIn();
+    await this.page().getByText(TITLE).first().waitFor();
+  },
+);
+
+Given("I signed in on a shared laptop and signed out again", async function (this: CockpitWorld) {
+  holdsAFeature(this);
+  await this.signIn();
+  await this.page().getByText(TITLE).first().waitFor();
+  this.earlierSession = await this.session();
+  await this.signOut();
+});
+
+When("I sign out", async function (this: CockpitWorld) {
+  await this.signOut();
+});
+
+When("someone uses the session I had on that laptop", async function (this: CockpitWorld) {
+  if (!this.earlierSession) throw new Error("no session was kept from the laptop");
+  await this.openWithSession(this.earlierSession);
+});
+
+async function onlyAWayToSignIn(world: CockpitWorld, repository: string) {
+  const page = world.page();
+  await page.getByRole("link", { name: "Sign in with GitHub" }).waitFor();
+  expect(await page.getByText(TITLE).count()).toBe(0);
+  expect(await page.getByText(repository).count()).toBe(0);
+}
+
 Then(
   "they see a way to sign in with GitHub, and none of the features of {string}",
   async function (this: CockpitWorld, repository: string) {
-    const page = this.page();
-    await page.getByRole("link", { name: "Sign in with GitHub" }).waitFor();
-    expect(await page.getByText(TITLE).count()).toBe(0);
-    expect(await page.getByText(repository).count()).toBe(0);
+    await onlyAWayToSignIn(this, repository);
+  },
+);
+
+Then(
+  "I see a way to sign in with GitHub, and none of the features of {string}",
+  async function (this: CockpitWorld, repository: string) {
+    await onlyAWayToSignIn(this, repository);
   },
 );
