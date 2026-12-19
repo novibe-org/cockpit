@@ -164,8 +164,8 @@
   margin-bottom: 22px;
 }
 
-.startTitle {
-  margin-top: 4px;
+.groupTitle.startTitle {
+  margin-top: 0;
 }
 
 .startInput {
