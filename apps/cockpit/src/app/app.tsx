@@ -1,4 +1,4 @@
-import { Title } from "@mantine/core";
+import { Button, Title } from "@mantine/core";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import type { Feature, Readable } from "../feature";
 import {
@@ -211,12 +211,20 @@ export function App() {
           width={200}
         />
         {read && <span className={classes.totals}>{testsOf(read)}</span>}
+        {answer && answer !== "signed out" && (
+          <form method="post" action="/auth/sign-out" className={classes.signOut}>
+            <Button type="submit" variant="subtle" size="compact-sm">
+              Sign out
+            </Button>
+          </form>
+        )}
       </header>
       <main className={classes.layout} {...dragging}>
         {answer === "signed out" && (
           <div className={classes.column}>
             <Notice>
-              <a href="/auth/sign-in">Sign in with GitHub</a> to see the features you may read.
+              <a href="/auth/sign-in">Sign in with GitHub</a> to see the features you may read.{" "}
+              <a href="/privacy">What the cockpit keeps about you</a>
             </Notice>
           </div>
         )}
@@ -281,6 +289,9 @@ export function App() {
           </>
         )}
       </main>
+      <footer className={classes.footer}>
+        <a href="/privacy">Privacy</a>
+      </footer>
     </BranchInAddress>
   );
 }

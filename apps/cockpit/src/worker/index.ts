@@ -12,7 +12,7 @@ import {
 } from "./github";
 import { parsed } from "./parse";
 import { changed, goneFrom, planOf } from "./plan";
-import { signedIn, signingIn, tokenOf } from "./session";
+import { signedIn, signingIn, signingOut, tokenOf } from "./session";
 
 type Reading = { reader: Reader; repositories: string[] } | { answer: Response };
 
@@ -110,6 +110,7 @@ export default {
     const { pathname } = new URL(request.url);
     if (pathname === "/auth/sign-in") return signingIn(request, env);
     if (pathname === "/auth/callback") return signedIn(request, env);
+    if (pathname === "/auth/sign-out" && request.method === "POST") return signingOut(request, env);
     if (pathname === "/api/features") return withThePlan(request, env);
     if (pathname === "/api/plan" && request.method === "POST") return changing(request, env);
     return new Response("not found", { status: 404 });

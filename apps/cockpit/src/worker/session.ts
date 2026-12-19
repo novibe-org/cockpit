@@ -81,3 +81,15 @@ export async function tokenOf(request: Request, env: Env): Promise<string | unde
   const session = cookieOf(request, SESSION);
   return session ? ((await env.SESSIONS.get(session)) ?? undefined) : undefined;
 }
+
+export async function signingOut(request: Request, env: Env): Promise<Response> {
+  const session = cookieOf(request, SESSION);
+  if (session) await env.SESSIONS.delete(session);
+  return new Response(null, {
+    status: 303,
+    headers: {
+      location: new URL("/", request.url).toString(),
+      "set-cookie": cookie(SESSION, "", 0),
+    },
+  });
+}

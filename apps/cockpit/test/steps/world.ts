@@ -14,7 +14,7 @@ import {
 } from "@cucumber/cucumber";
 import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
-import { type Browser, type BrowserContext, chromium, type Page } from "playwright";
+import { type Browser, type BrowserContext, type Cookie, chromium, type Page } from "playwright";
 import { createTestHarness, type TestHarness } from "wrangler";
 import type { Change, Plan } from "../../src/plan";
 import { epics, picks } from "../../src/worker/tables";
@@ -350,6 +350,7 @@ export class CockpitWorld extends World {
   featurePath = "";
   scenario = "";
   shown: string | undefined;
+  earlierSession: Cookie | undefined;
   private signedIn = false;
   private context: BrowserContext | undefined;
   private current: Page | undefined;
@@ -462,6 +463,27 @@ export class CockpitWorld extends World {
     await this.current?.close();
     this.current = await this.context?.newPage();
     await this.page().goto(new URL("/", cockpitUrl).toString());
+  }
+
+  async signOut() {
+    await this.page().getByRole("button", { name: "Sign out" }).click();
+    await this.page().getByRole("link", { name: "Sign in with GitHub" }).waitFor();
+    this.signedIn = false;
+  }
+
+  async session(): Promise<Cookie> {
+    const cookies = await this.context?.cookies();
+    const session = cookies?.find(({ name }) => name === "__Host-session");
+    if (!session) throw new Error("the browser holds no session");
+    return session;
+  }
+
+  async openWithSession(session: Cookie) {
+    await this.close();
+    this.context = await browser.newContext();
+    await this.context.addCookies([session]);
+    this.current = await this.context.newPage();
+    await this.current.goto(new URL("/", cockpitUrl).toString());
   }
 
   async openSignedOut() {

@@ -61,6 +61,20 @@
   overflow-y: auto;
 }
 
+.signOut {
+  margin-left: auto;
+}
+
+.footer {
+  padding: 0 20px 24px;
+  color: var(--pt-dim);
+  font-size: 12px;
+}
+
+.footer a {
+  color: inherit;
+}
+
 .repository {
   font-family: var(--pt-display);
   font-size: 15px;

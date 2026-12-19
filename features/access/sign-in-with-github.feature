@@ -25,8 +25,12 @@ Feature: Signing in with GitHub
     When I sign in with GitHub
     Then I see nothing of "acme/payroll"
 
-  @backlog
   Scenario: Signing out leaves only a way to sign in
     Given I am signed in and see the features of "acme/shop"
     When I sign out
     Then I see a way to sign in with GitHub, and none of the features of "acme/shop"
+
+  Scenario: A session ended by signing out cannot be used again
+    Given I signed in on a shared laptop and signed out again
+    When someone uses the session I had on that laptop
+    Then they see a way to sign in with GitHub, and none of the features of "acme/shop"

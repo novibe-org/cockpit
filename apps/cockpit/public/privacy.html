@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" type="image/svg+xml" href="/cockpit.svg" />
+    <title>Privacy · NoVibe cockpit</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        --ink: #121212;
+        --dim: #55555e;
+        --ground: #fff6e5;
+        --link: #6834d9;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --ink: #fff6e5;
+          --dim: #b3ab9c;
+          --ground: #121212;
+          --link: #ad8ffa;
+        }
+      }
+      body {
+        max-width: 680px;
+        margin: 0 auto;
+        padding: 32px 16px 64px;
+        color: var(--ink);
+        font: 15px/1.6 system-ui, -apple-system, "Segoe UI", sans-serif;
+        background: var(--ground);
+      }
+      h1 {
+        font-size: 26px;
+        line-height: 1.25;
+      }
+      h2 {
+        margin-top: 32px;
+        font-size: 17px;
+      }
+      a {
+        color: var(--link);
+      }
+      .dim {
+        color: var(--dim);
+        font-size: 13px;
+      }
+    </style>
+  </head>
+  <body>
+    <p class="dim"><a href="/">Back to the cockpit</a></p>
+    <h1>Privacy at the NoVibe Cockpit</h1>
+    <p>
+      The cockpit shows the Gherkin features of the GitHub repositories you choose, what their tests
+      proved, and the plan you keep for them. It keeps only what it needs for that. It uses no
+      analytics, no tracking and no advertising, and loads nothing from third parties.
+    </p>
+
+    <h2>Who is responsible</h2>
+    <p>
+      The data controller is Stefan Stührmann, Portugal. For any privacy request, contact
+      <a href="mailto:stefan@novibe.org">stefan@novibe.org</a>.
+    </p>
+
+    <h2>Signing in with GitHub</h2>
+    <p>
+      You sign in through GitHub with the NoVibe app. GitHub gives the cockpit an access token that
+      reads only what both you and the app may read. The token is kept on the server for up to 8
+      hours, under a random session id, and never reaches your browser. Signing out deletes it at
+      once; otherwise it ends after 8 hours, and you sign in again.
+    </p>
+    <p>Legal basis: Art. 6(1)(b) GDPR, to provide the service you ask for.</p>
+
+    <h2>Cookies and browser storage</h2>
+    <p>Two cookies, both strictly necessary, so no consent is asked:</p>
+    <ul>
+      <li><code>__Host-session</code>: the random session id, for up to 8 hours.</li>
+      <li>
+        <code>__Host-oauth-state</code>: protects the sign-in against forgery, for 10 minutes
+        during sign-in.
+      </li>
+    </ul>
+    <p>
+      Your browser also keeps the name of the repository you saw last, in its local storage, so the
+      cockpit shows it again next time. It stays in your browser, until you clear its site data.
+    </p>
+
+    <h2>Content of your repositories</h2>
+    <p>
+      To answer quickly, the cockpit caches feature files and test-result artifacts it has read, by
+      their content, in Cloudflare's cache. That's for up to a year, though Cloudflare usually drops
+      them sooner. A cached file is only served to someone whose GitHub access lets them list it.
+    </p>
+
+    <h2>Plans</h2>
+    <p>
+      Epics you start, their titles, their order and the feature ids picked into them are stored
+      per repository until you remove them. Plans are not linked to the person who made them.
+    </p>
+
+    <h2>Hosting</h2>
+    <p>
+      The cockpit runs on Cloudflare (Cloudflare, Inc., 101 Townsend St, San Francisco, CA 94107,
+      USA): the server, sessions, plans and cache. Cloudflare processes technical data such as your
+      IP address to deliver the service securely. Sign-in and repository content come from GitHub
+      (GitHub, Inc., USA). Data may be transferred to the USA under the EU–US Data Privacy
+      Framework.
+    </p>
+    <p>
+      Legal basis for the technical data: Art. 6(1)(f) GDPR, a legitimate interest in running the
+      service securely.
+    </p>
+
+    <h2>Ending access</h2>
+    <p>
+      Uninstalling the NoVibe app from your repositories, or revoking it in your GitHub settings,
+      ends the cockpit's access at once. To have a repository's plan deleted, write to
+      <a href="mailto:stefan@novibe.org">stefan@novibe.org</a>.
+    </p>
+
+    <h2>Your rights</h2>
+    <p>Under the GDPR you have the right to:</p>
+    <ul>
+      <li>access, rectification and erasure of your data;</li>
+      <li>restriction of, and objection to, processing;</li>
+      <li>data portability;</li>
+      <li>
+        lodge a complaint with a supervisory authority, in Portugal the CNPD
+        (<a href="https://www.cnpd.pt">cnpd.pt</a>).
+      </li>
+    </ul>
+
+    <p class="dim">Last updated: 19 December 2026.</p>
+  </body>
+</html>
