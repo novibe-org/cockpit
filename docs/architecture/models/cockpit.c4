@@ -1,8 +1,8 @@
 model {
   extend novibe.cockpit {
     worker = container 'Cockpit Worker' {
-      technology 'Cloudflare Worker · Cache API · Cucumber Gherkin parser · Cucumber Messages · zod · Drizzle ORM'
-      description 'Serves the app, signs people in with GitHub, turns a branch\'s feature files into features with what its tests proved, and keeps the plan.'
+      technology 'Cloudflare Worker · Cache API · Cucumber Gherkin parser · Cucumber Messages · zod · Drizzle ORM · MCP · workers-oauth-provider'
+      description 'Serves the app and an MCP server for agents, signs people in with GitHub, turns a branch\'s feature files into features with what its tests proved, and keeps the plan.'
     }
     app = container 'Cockpit app' {
       technology 'React · Mantine, in a palette of its own'
@@ -11,6 +11,10 @@ model {
     sessions = store 'Sessions' {
       technology 'Cloudflare Workers KV'
       description 'Who is signed in, each with their GitHub user access token, by session id.'
+    }
+    grants = store 'Grants' {
+      technology 'Cloudflare Workers KV'
+      description 'Each agent\'s grant: the token the cockpit issued it, and the person\'s GitHub user access token, encrypted with it.'
     }
     plan = store 'Plan' {
       technology 'Cloudflare D1'
@@ -21,7 +25,9 @@ model {
   driver -> novibe.cockpit.app 'chooses a branch, reads its features, sees what its tests proved, and plans them into epics'
   novibe.cockpit.app -> novibe.cockpit.worker 'asks for the branches, and a branch\'s features with their results and the plan · sends one change at a time'
   novibe.cockpit.app -> novibe.cockpit.worker 'carries the session id in a cookie'
-  novibe.cockpit.worker -> github 'signs a person in through the NoVibe app\'s OAuth web flow, for a user access token'
+  agent -> novibe.cockpit.worker 'starts epics, puts features into them and reads the roadmap, over MCP (Streamable HTTP), with a token the cockpit issued it'
+  novibe.cockpit.worker -> github 'signs a person in through the NoVibe app\'s OAuth web flow, for a user access token, for the app or for an agent'
+  novibe.cockpit.worker -> novibe.cockpit.grants 'issues an agent its token over the person\'s sign-in (OAuth 2.1, as MCP\'s authorization asks), and checks it on each call'
   novibe.cockpit.worker -> github 'finds the repository through the person\'s installations of the NoVibe app, then reads its branches, a branch\'s feature files, and its latest finished test run with its results, on each open, with that person\'s user access token'
   novibe.cockpit.worker -> novibe.cockpit.sessions 'keeps and looks up each session, with an expiry'
   novibe.cockpit.worker -> novibe.cockpit.plan 'reads and changes the plan of the repository it reads'

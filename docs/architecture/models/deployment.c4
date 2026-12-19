@@ -4,6 +4,7 @@ deployment {
       worker = instanceOf novibe.cockpit.worker
       plan = instanceOf novibe.cockpit.plan
       sessions = instanceOf novibe.cockpit.sessions
+      grants = instanceOf novibe.cockpit.grants
     }
     node browser 'Browser' {
       app = instanceOf novibe.cockpit.app
@@ -15,6 +16,7 @@ deployment {
       worker = instanceOf novibe.cockpit.worker
       plan = instanceOf novibe.cockpit.plan
       sessions = instanceOf novibe.cockpit.sessions
+      grants = instanceOf novibe.cockpit.grants
     }
   }
   zone anywhere 'A person\'s machine' {
