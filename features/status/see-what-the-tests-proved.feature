@@ -63,4 +63,4 @@ Feature: Seeing what the tests proved
   Scenario: The default branch without a test run says so
     Given the default branch has never had a test run
     When I open the cockpit
-    Then I am told the default branch has no test run yet
+    Then I am told the default branch has no test run yet, and where to read how to set one up
