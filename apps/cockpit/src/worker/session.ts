@@ -43,13 +43,12 @@ export function signingIn(request: Request, env: Env): Response {
   });
 }
 
-export async function signedIn(request: Request, env: Env): Promise<Response> {
-  const asked = new URL(request.url).searchParams;
-  const code = asked.get("code");
-  const state = asked.get("state");
-  if (!code || !state || state !== cookieOf(request, STATE)) {
-    return new Response("the sign-in could not be checked, start it again", { status: 400 });
-  }
+export async function exchanged(
+  env: Env,
+  code: string,
+  callback: string,
+  verifier?: string,
+): Promise<{ token: string; lifetime: number } | undefined> {
   const answer = await fetch(new URL("/login/oauth/access_token", env.GITHUB_URL), {
     method: "POST",
     headers: {
@@ -61,16 +60,28 @@ export async function signedIn(request: Request, env: Env): Promise<Response> {
       client_id: env.GITHUB_APP_CLIENT_ID,
       client_secret: env.GITHUB_APP_CLIENT_SECRET,
       code,
-      redirect_uri: callbackOf(request),
+      redirect_uri: callback,
+      ...(verifier && { code_verifier: verifier }),
     }),
   });
   const token = TokenSchema.safeParse(await answer.json().catch(() => undefined));
-  if (!answer.ok || !token.success) {
-    return new Response("GitHub did not sign you in, start it again", { status: 502 });
-  }
-  const session = randomHex();
+  if (!answer.ok || !token.success) return undefined;
   const lifetime = Math.min(token.data.expires_in ?? TOKEN_LIFETIME, TOKEN_LIFETIME);
-  await env.SESSIONS.put(session, token.data.access_token, { expirationTtl: lifetime });
+  return { token: token.data.access_token, lifetime };
+}
+
+export async function signedIn(request: Request, env: Env): Promise<Response> {
+  const asked = new URL(request.url).searchParams;
+  const code = asked.get("code");
+  const state = asked.get("state");
+  if (!code || !state || state !== cookieOf(request, STATE)) {
+    return new Response("the sign-in could not be checked, start it again", { status: 400 });
+  }
+  const token = await exchanged(env, code, callbackOf(request));
+  if (!token) return new Response("GitHub did not sign you in, start it again", { status: 502 });
+  const session = randomHex();
+  const lifetime = token.lifetime;
+  await env.SESSIONS.put(session, token.token, { expirationTtl: lifetime });
   const headers = new Headers({ location: new URL("/", request.url).toString() });
   headers.append("set-cookie", cookie(SESSION, session, lifetime));
   headers.append("set-cookie", cookie(STATE, "", 0));

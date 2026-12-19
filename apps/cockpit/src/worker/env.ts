@@ -7,4 +7,6 @@ export interface Env {
   WORKFLOW: string;
   PLAN: D1Database;
   SESSIONS: KVNamespace;
+  OAUTH_KV: KVNamespace;
+  OAUTH_PROVIDER: import("@cloudflare/workers-oauth-provider").OAuthHelpers;
 }

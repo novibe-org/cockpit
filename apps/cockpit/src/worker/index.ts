@@ -1,50 +1,23 @@
+import { OAuthProvider } from "@cloudflare/workers-oauth-provider";
 import type { Branches, Feature, Run } from "../feature";
-import { ChangeSchema, type Planned, type ToInstall } from "../plan";
+import { ChangeSchema, type Planned } from "../plan";
+import { agentSignedIn, authorizing, roadmapServer } from "./agents";
 import type { Env } from "./env";
-import {
-  branchesOf,
-  featureFilesAt,
-  latestTestRun,
-  type Reader,
-  repositoriesOf,
-  SignedOut,
-} from "./github";
+import { branchesOf, featureFilesAt, latestTestRun } from "./github";
 import { parsed } from "./parse";
 import { changed, goneFrom, planOf } from "./plan";
+import { type Reading, readerWith, signedOut } from "./reading";
 import { signedIn, signingIn, signingOut, tokenOf } from "./session";
-
-type Reading = { reader: Reader; repositories: string[] } | { answer: Response };
 
 async function readerFor(
   request: Request,
   env: Env,
   otherwise: "the first" | "refused",
 ): Promise<Reading> {
-  const signedOut = { answer: Response.json({ error: "not signed in" }, { status: 401 }) };
   const token = await tokenOf(request, env);
-  if (!token) return signedOut;
-  let repositories: string[];
-  try {
-    repositories = await repositoriesOf(env.GITHUB_API_URL, token);
-  } catch (failure) {
-    if (failure instanceof SignedOut) return signedOut;
-    console.error(failure);
-    return { answer: Response.json({ error: "could not ask GitHub" }, { status: 502 }) };
-  }
+  if (!token) return signedOut();
   const asked = new URL(request.url).searchParams.get("repository");
-  const found = repositories.find((each) => each === asked);
-  if (asked && !found && otherwise === "refused") {
-    const refused = `${asked} can no longer be read`;
-    return { answer: Response.json({ refused }, { status: 404 }) };
-  }
-  const repository = found ?? repositories[0];
-  if (!repository) {
-    const install = new URL(`/apps/${env.GITHUB_APP_SLUG}/installations/new`, env.GITHUB_URL);
-    const answer = { install: install.toString() } satisfies ToInstall;
-    return { answer: Response.json(answer, { status: 404 }) };
-  }
-  const api = env.GITHUB_API_URL;
-  return { reader: { api, token, repository, workflow: env.WORKFLOW }, repositories };
+  return readerWith(env, token, asked, otherwise);
 }
 
 async function withThePlan(request: Request, env: Env): Promise<Response> {
@@ -103,14 +76,49 @@ async function changing(request: Request, env: Env): Promise<Response> {
   return Response.json(answer);
 }
 
-export default {
-  async fetch(request, env) {
+export const pages = {
+  async fetch(request: Request, env: Env) {
     const { pathname } = new URL(request.url);
-    if (pathname === "/auth/sign-in") return signingIn(request, env);
-    if (pathname === "/auth/callback") return signedIn(request, env);
-    if (pathname === "/auth/sign-out" && request.method === "POST") return signingOut(request, env);
-    if (pathname === "/api/features") return withThePlan(request, env);
-    if (pathname === "/api/plan" && request.method === "POST") return changing(request, env);
-    return new Response("not found", { status: 404 });
+    if (pathname === "/authorize") return authorizing(request, env);
+    if (pathname === "/auth/agent-callback") return agentSignedIn(request, env);
+    return page(request, env);
+  },
+};
+
+async function page(request: Request, env: Env): Promise<Response> {
+  const { pathname } = new URL(request.url);
+  if (pathname === "/auth/sign-in") return signingIn(request, env);
+  if (pathname === "/auth/callback") return signedIn(request, env);
+  if (pathname === "/auth/sign-out" && request.method === "POST") return signingOut(request, env);
+  if (pathname === "/api/features") return withThePlan(request, env);
+  if (pathname === "/api/plan" && request.method === "POST") return changing(request, env);
+  return new Response("not found", { status: 404 });
+}
+
+const providers = new Map<string, OAuthProvider<Env>>();
+
+// The resource an agent's token is for is this Worker's /mcp, wherever it answers.
+function providerAt(origin: string): OAuthProvider<Env> {
+  const known = providers.get(origin);
+  if (known) return known;
+  const provider = new OAuthProvider<Env>({
+    apiRoute: "/mcp",
+    apiHandler: roadmapServer,
+    defaultHandler: pages,
+    authorizeEndpoint: "/authorize",
+    tokenEndpoint: "/oauth/token",
+    clientRegistrationEndpoint: "/oauth/register",
+    scopesSupported: ["roadmap"],
+    // a grant lasts no longer than the GitHub user access token inside it
+    refreshTokenTTL: 8 * 60 * 60,
+    resourceMetadata: { resource: `${origin}/mcp`, authorization_servers: [origin] },
+  });
+  providers.set(origin, provider);
+  return provider;
+}
+
+export default {
+  fetch(request, env, context) {
+    return providerAt(new URL(request.url).origin).fetch(request, env, context);
   },
 } satisfies ExportedHandler<Env>;
