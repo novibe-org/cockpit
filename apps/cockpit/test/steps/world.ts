@@ -259,8 +259,12 @@ function answerAsGitHub(request: IncomingMessage, response: ServerResponse) {
     answerJson(response, { sha: sha1(`tree of ${head.sha}`), tree, truncated: false });
     return;
   }
+  if (route === `actions/workflows/${WORKFLOW}/runs` && repository !== REPOSITORY) {
+    response.writeHead(404).end();
+    return;
+  }
   if (route === `actions/workflows/${WORKFLOW}/runs`) {
-    const workflow_runs = repository === REPOSITORY ? runsAsked(url.searchParams) : [];
+    const workflow_runs = runsAsked(url.searchParams);
     answerJson(response, { total_count: workflow_runs.length, workflow_runs });
     return;
   }
