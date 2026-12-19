@@ -1,4 +1,4 @@
-/* the dots of novibe.org's paper, on a neutral ground */
+/* the dotted paper of novibe.org */
 :global(body) {
   background-image: radial-gradient(
     color-mix(in srgb, var(--pt-ink) 16%, transparent) 1.2px,
@@ -160,8 +160,29 @@
 
 .start {
   display: flex;
-  gap: 8px;
-  margin-bottom: 18px;
+  gap: 10px;
+  margin-bottom: 22px;
+}
+
+.startTitle {
+  margin-top: 4px;
+}
+
+.startInput {
+  color: var(--pt-ink);
+  background: var(--pt-panel);
+  border: 2px solid var(--pt-edge);
+  border-radius: 12px;
+}
+
+.startInput::placeholder {
+  color: var(--pt-dim);
+}
+
+.startButton {
+  border: 2px solid var(--pt-edge);
+  border-radius: 12px;
+  box-shadow: 3px 3px 0 var(--pt-shadow);
 }
 
 .grow {

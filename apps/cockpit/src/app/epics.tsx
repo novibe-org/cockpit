@@ -248,16 +248,18 @@ export function Epics({
   };
   return (
     <fieldset aria-label="epics" className={classes.group}>
+      <p className={cx(classes.groupTitle, classes.startTitle)}>New epic</p>
       <form className={classes.start} onSubmit={start}>
         <TextInput
           aria-label="Epic title"
-          placeholder="The title of a new epic"
-          size="sm"
+          placeholder="Its title, e.g. Checkout"
+          size="md"
           className={classes.grow}
+          classNames={{ input: classes.startInput }}
           value={title}
           onChange={(event) => setTitle(event.currentTarget.value)}
         />
-        <Button type="submit" size="sm">
+        <Button type="submit" size="md" className={classes.startButton}>
           Start epic
         </Button>
       </form>

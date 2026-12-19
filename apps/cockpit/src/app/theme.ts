@@ -14,7 +14,6 @@ const violet: MantineColorsTuple = [
 ];
 
 const paper = "#fff6e5";
-const ground = "#f2f1ee";
 const ink = "#121212";
 
 export const theme = createTheme({
@@ -40,14 +39,14 @@ export const cockpitVariables: CSSVariablesResolver = () => ({
     "--pt-display": '"Bricolage Grotesque Variable", "Inter Variable", system-ui, sans-serif',
   },
   light: {
-    "--mantine-color-body": ground,
+    "--mantine-color-body": paper,
     "--mantine-color-text": ink,
     "--pt-ink": ink,
     "--pt-dim": "#55555e",
     "--pt-edge": ink,
     "--pt-shadow": ink,
     "--pt-line": "#e3e1dc",
-    "--pt-ground": ground,
+    "--pt-ground": paper,
     "--pt-panel": "#ffffff",
     "--pt-card": "#f7f6f3",
     "--pt-mark": "#ffd60a",
